@@ -3,11 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { WsServerMessage } from '@pickframe/shared';
-import { createServer, type PickframeServer } from '../app.js';
+import type { WsServerMessage } from '@pickloupe/shared';
+import { createServer, type PickloupeServer } from '../app.js';
 
 const tempDirs: string[] = [];
-const servers: PickframeServer[] = [];
+const servers: PickloupeServer[] = [];
 
 async function makeTempDir(prefix: string): Promise<string> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
@@ -69,10 +69,10 @@ afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((d) => fs.rm(d, { recursive: true, force: true })));
 });
 
-describe('PickFrame server & realtime sync', () => {
+describe('PickLoupe server & realtime sync', () => {
   it('opens a session, serves thumbs/previews, enforces host-only & token auth, and syncs desktop+phone', async () => {
-    const dataDir = await makeTempDir('pickframe-data-');
-    const shootDir = await makeTempDir('pickframe-shoot-');
+    const dataDir = await makeTempDir('pickloupe-data-');
+    const shootDir = await makeTempDir('pickloupe-shoot-');
 
     await createSampleJpeg(path.join(shootDir, '01.jpg'));
     await createSampleJpeg(path.join(shootDir, '02.jpg'));

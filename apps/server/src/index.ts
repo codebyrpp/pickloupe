@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const defaultWebDist = path.resolve(__dirname, '../../web/dist');
 
 async function start() {
-  const shouldOpen = process.argv.includes('--open') || process.env.PICKFRAME_OPEN === '1';
+  const shouldOpen = process.argv.includes('--open') || process.env.PICKLOUPE_OPEN === '1';
   const webDistDir = fs.existsSync(defaultWebDist) ? defaultWebDist : undefined;
 
   const { app, config, pairing, hub } = await createServer({ webDistDir });
@@ -35,7 +35,7 @@ async function start() {
 
   const localUrl = `http://localhost:${config.pairingPort ?? port}`;
   console.log('');
-  console.log('  PickFrame is running');
+  console.log('  PickLoupe is running');
   console.log(`  Desktop viewer : ${localUrl}`);
   console.log(`  Phone remote   : ${pairingInfo.remoteUrl}`);
   console.log(`  Session data   : ${config.dataDir}`);
@@ -51,6 +51,6 @@ async function start() {
 }
 
 start().catch((err) => {
-  console.error('Failed to start PickFrame server:', err);
+  console.error('Failed to start PickLoupe server:', err);
   process.exit(1);
 });

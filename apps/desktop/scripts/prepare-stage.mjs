@@ -37,8 +37,8 @@ fs.copyFileSync(mainBundle, path.join(stageDistDir, 'main.cjs'));
 fs.copyFileSync(preloadBundle, path.join(stageDistDir, 'preload.cjs'));
 
 const stagePkg = {
-  name: 'pickframe',
-  productName: 'PickFrame',
+  name: 'pickloupe',
+  productName: 'PickLoupe',
   version: rootPkg.version,
   description: rootPkg.description || 'Pick photos on your desktop viewer and triage them from your phone.',
   license: rootPkg.license || 'MIT',

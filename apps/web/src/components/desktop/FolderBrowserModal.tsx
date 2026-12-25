@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowUp, Folder, HardDrive, Loader2, X } from 'lucide-react';
-import type { FsBrowseResult } from '@pickframe/shared';
+import type { FsBrowseResult } from '@pickloupe/shared';
 import { browseFs } from '../../api';
 
 interface FolderBrowserModalProps {

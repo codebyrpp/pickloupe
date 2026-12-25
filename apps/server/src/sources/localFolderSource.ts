@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import exifr from 'exifr';
-import type { BurstGroup, CompanionRaw, PhotoExif, PhotoItem } from '@pickframe/shared';
+import type { BurstGroup, CompanionRaw, PhotoExif, PhotoItem } from '@pickloupe/shared';
 import type { PhotoSource, ScannedShoot } from './types.js';
 
 export const DISPLAY_EXTENSIONS = new Set([

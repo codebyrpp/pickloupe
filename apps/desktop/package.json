@@ -1,5 +1,5 @@
 {
-  "name": "@pickframe/desktop",
+  "name": "@pickloupe/desktop",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -15,8 +15,8 @@
     "dist": "pnpm run build:bundle && pnpm run build:icons && pnpm run stage && electron-builder --config electron-builder.yml"
   },
   "dependencies": {
-    "@pickframe/server": "workspace:*",
-    "@pickframe/shared": "workspace:*"
+    "@pickloupe/server": "workspace:*",
+    "@pickloupe/shared": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",

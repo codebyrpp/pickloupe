@@ -8,7 +8,7 @@ import { LocalFolderSource, detectBurstGroups } from '../sources/localFolderSour
 const tempDirs: string[] = [];
 
 async function makeTempDir(): Promise<string> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pickframe-scan-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pickloupe-scan-'));
   tempDirs.push(dir);
   return dir;
 }

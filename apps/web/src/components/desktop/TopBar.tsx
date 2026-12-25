@@ -8,7 +8,7 @@ import {
   Sun,
   Target,
 } from 'lucide-react';
-import type { ActiveViewState, FilterMode, SessionData } from '@pickframe/shared';
+import type { ActiveViewState, FilterMode, SessionData } from '@pickloupe/shared';
 
 interface TopBarProps {
   session: SessionData;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Loader2, RefreshCw, Smartphone, X } from 'lucide-react';
-import type { PairingInfo } from '@pickframe/shared';
+import type { PairingInfo } from '@pickloupe/shared';
 import { fetchPairing, regeneratePairing, selectPairingIp } from '../../api';
 
 interface PairingModalProps {

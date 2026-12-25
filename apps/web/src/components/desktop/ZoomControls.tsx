@@ -7,7 +7,7 @@ import {
   MIN_ZOOM,
   stepZoom,
   type ZoomState,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 
 interface ZoomControlsProps {
   zoom: ZoomState;

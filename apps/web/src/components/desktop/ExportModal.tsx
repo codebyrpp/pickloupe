@@ -17,7 +17,7 @@ import type {
   ListFormat,
   SessionData,
   TriageStatus,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 import { executeExport } from '../../api';
 import { getDesktopBridge } from '../../desktopBridge';
 import { FolderBrowserModal } from './FolderBrowserModal';
@@ -142,7 +142,7 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = result.filename ?? `pickframe_picks.${listFormat}`;
+    a.download = result.filename ?? `pickloupe_picks.${listFormat}`;
     a.click();
     URL.revokeObjectURL(url);
   };

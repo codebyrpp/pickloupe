@@ -24,10 +24,10 @@ import {
   type PhotoItem,
   type TriageStatus,
   type ZoomState,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 import { photoUrl } from '../../api';
 import { useProgressivePhoto } from '../../hooks/useProgressivePhoto';
-import type { TriageFlash } from '../../hooks/usePickframeSocket';
+import type { TriageFlash } from '../../hooks/usePickloupeSocket';
 import { ZoomControls } from './ZoomControls';
 import { ZoomMinimap } from './ZoomMinimap';
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FolderOpen, Loader2, Moon, Sun, Trash2, ArrowRight } from 'lucide-react';
-import type { SessionSummary } from '@pickframe/shared';
+import type { SessionSummary } from '@pickloupe/shared';
 import { getDesktopBridge } from '../../desktopBridge';
 import { FolderBrowserModal } from './FolderBrowserModal';
 
@@ -53,7 +53,7 @@ export function LauncherView({
               style={{ backgroundColor: 'var(--accent-warm)' }}
             />
           </div>
-          <span className="text-base font-semibold tracking-tight">PickFrame</span>
+          <span className="text-base font-semibold tracking-tight">PickLoupe</span>
         </div>
 
         <button

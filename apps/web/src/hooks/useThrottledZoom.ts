@@ -6,7 +6,7 @@ import {
   normalizeZoomState,
   type WsClientMessage,
   type ZoomState,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 
 const THROTTLE_MS = 40;
 

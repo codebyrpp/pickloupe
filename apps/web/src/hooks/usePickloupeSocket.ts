@@ -9,7 +9,7 @@ import {
   type WsClientMessage,
   type WsServerMessage,
   type ZoomState,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 
 export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'unauthorized' | 'replaced';
 
@@ -19,7 +19,7 @@ export interface TriageFlash {
   seq: number;
 }
 
-interface UsePickframeSocketOptions {
+interface UsePickloupeSocketOptions {
   role: 'desktop' | 'phone';
   token?: string | null;
   enabled?: boolean;
@@ -39,7 +39,7 @@ const DEFAULT_VIEW: ActiveViewState = {
   canUndo: false,
 };
 
-export function usePickframeSocket({ role, token, enabled = true }: UsePickframeSocketOptions) {
+export function usePickloupeSocket({ role, token, enabled = true }: UsePickloupeSocketOptions) {
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting');
   const [session, setSession] = useState<SessionData | null>(null);
   const [view, setView] = useState<ActiveViewState>(DEFAULT_VIEW);

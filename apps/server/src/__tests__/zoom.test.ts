@@ -12,7 +12,7 @@ import {
   stepZoom,
   zoomAtPoint,
   zoomStateToPixels,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 
 describe('shared zoom math', () => {
   it('normalizes, clamps, handles NaN, and snaps near-fit zoom to DEFAULT_ZOOM', () => {

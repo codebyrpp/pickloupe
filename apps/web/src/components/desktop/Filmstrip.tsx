@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Columns2 } from 'lucide-react';
-import type { PhotoItem } from '@pickframe/shared';
+import type { PhotoItem } from '@pickloupe/shared';
 import { photoUrl } from '../../api';
 
 interface FilmstripProps {

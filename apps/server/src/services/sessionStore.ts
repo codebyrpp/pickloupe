@@ -10,7 +10,7 @@ import {
   type SessionSummary,
   type ShootCounts,
   type TriageStatus,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 import { LocalFolderSource } from '../sources/localFolderSource.js';
 
 const MAX_UNDO_STACK = 200;

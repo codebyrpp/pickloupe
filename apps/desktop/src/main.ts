@@ -9,10 +9,10 @@ import {
   shell,
   type MenuItemConstructorOptions,
 } from 'electron';
-import { createServer, type PickframeServer } from '@pickframe/server';
+import { createServer, type PickloupeServer } from '@pickloupe/server';
 
 let mainWindow: BrowserWindow | null = null;
-let activeServer: PickframeServer | null = null;
+let activeServer: PickloupeServer | null = null;
 let serverUrl: string | null = null;
 let isClosingServer = false;
 
@@ -74,13 +74,13 @@ async function promptForFolder(options?: {
 
 function registerIpcHandlers(): void {
   ipcMain.handle(
-    'pickframe:select-folder',
+    'pickloupe:select-folder',
     async (_event, options?: { title?: string; defaultPath?: string }) => {
       return promptForFolder(options);
     }
   );
 
-  ipcMain.handle('pickframe:reveal-folder', async (_event, folderPath: unknown) => {
+  ipcMain.handle('pickloupe:reveal-folder', async (_event, folderPath: unknown) => {
     if (typeof folderPath !== 'string' || !fs.existsSync(folderPath)) {
       return { ok: false, error: 'Folder does not exist' };
     }
@@ -99,7 +99,7 @@ function buildApplicationMenu(): void {
       void (async () => {
         const selected = await promptForFolder({ title: 'Choose photo folder' });
         if (selected && mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('pickframe:open-folder', selected);
+          mainWindow.webContents.send('pickloupe:open-folder', selected);
         }
       })();
     },
@@ -133,7 +133,7 @@ function buildApplicationMenu(): void {
       ],
     },
     {
-      // Intentionally omit Undo/Redo so CmdOrCtrl+Z goes straight to PickFrame triage undo.
+      // Intentionally omit Undo/Redo so CmdOrCtrl+Z goes straight to PickLoupe triage undo.
       label: 'Edit',
       submenu: [
         { role: 'cut' },
@@ -220,7 +220,7 @@ function createMainWindow(url: string): void {
     minHeight: 640,
     backgroundColor: '#141210',
     show: false,
-    title: 'PickFrame',
+    title: 'PickLoupe',
     autoHideMenuBar: process.platform !== 'darwin',
     ...(icon ? { icon } : {}),
     webPreferences: {
@@ -252,7 +252,7 @@ function createMainWindow(url: string): void {
 app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return;
 
-  process.env.PICKFRAME_APP_VERSION = app.getVersion();
+  process.env.PICKLOUPE_APP_VERSION = app.getVersion();
 
   try {
     registerIpcHandlers();
@@ -261,7 +261,7 @@ app.whenReady().then(async () => {
     createMainWindow(serverUrl);
   } catch (err) {
     const message = err instanceof Error ? err.stack || err.message : String(err);
-    dialog.showErrorBox('PickFrame failed to start', message);
+    dialog.showErrorBox('PickLoupe failed to start', message);
     app.exit(1);
   }
 });

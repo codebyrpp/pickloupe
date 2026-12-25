@@ -8,7 +8,7 @@ import {
   type PhotoItem,
   type SessionSummary,
   type TriageStatus,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 import { closeActiveSession, deleteSession, fetchSessions, openFolderSession } from './api';
 import { getDesktopBridge } from './desktopBridge';
 import { CompareStage } from './components/desktop/CompareStage';
@@ -20,11 +20,11 @@ import { PhotoStage } from './components/desktop/PhotoStage';
 import { TopBar } from './components/desktop/TopBar';
 import { PhoneRemote } from './components/remote/PhoneRemote';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
-import { usePickframeSocket } from './hooks/usePickframeSocket';
+import { usePickloupeSocket } from './hooks/usePickloupeSocket';
 import { useThrottledZoom } from './hooks/useThrottledZoom';
 
 function DesktopApp() {
-  const { session, view, triageFlash, send, updateLocalZoom, setSession, setView } = usePickframeSocket({
+  const { session, view, triageFlash, send, updateLocalZoom, setSession, setView } = usePickloupeSocket({
     role: 'desktop',
   });
   const { setZoom, resetZoom, toggleZoom } = useThrottledZoom({
@@ -35,7 +35,7 @@ function DesktopApp() {
 
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
-      const saved = localStorage.getItem('pickframe_theme');
+      const saved = localStorage.getItem('pickloupe_theme');
       return saved === 'light' ? 'light' : 'dark';
     } catch {
       return 'dark';
@@ -52,7 +52,7 @@ function DesktopApp() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
-      localStorage.setItem('pickframe_theme', theme);
+      localStorage.setItem('pickloupe_theme', theme);
     } catch {
       // ignore
     }

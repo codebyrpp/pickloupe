@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { SessionData } from '@pickframe/shared';
+import type { SessionData } from '@pickloupe/shared';
 import { LocalFolderSource } from '../sources/localFolderSource.js';
 import { runExport } from '../services/exportService.js';
 
@@ -29,7 +29,7 @@ afterEach(async () => {
 });
 
 async function buildShoot(): Promise<{ root: string; source: LocalFolderSource; session: SessionData }> {
-  const root = await makeTempDir('pickframe-exp-src-');
+  const root = await makeTempDir('pickloupe-exp-src-');
   await createSampleJpeg(path.join(root, 'Day1', 'shot.jpg'));
   await fs.writeFile(path.join(root, 'Day1', 'shot.CR3'), 'raw-1');
   await createSampleJpeg(path.join(root, 'Day2', 'shot.jpg'));
@@ -65,7 +65,7 @@ async function buildShoot(): Promise<{ root: string; source: LocalFolderSource; 
 describe('exportService', () => {
   it('copies picks preserving subfolder structure and companion RAW files', async () => {
     const { root, source, session } = await buildShoot();
-    const dest = await makeTempDir('pickframe-exp-dest-');
+    const dest = await makeTempDir('pickloupe-exp-dest-');
 
     const res = await runExport(session, source, {
       sessionId: session.id,
@@ -93,7 +93,7 @@ describe('exportService', () => {
 
   it('handles flat copy collisions without overwriting and keeps RAW names matched', async () => {
     const { source, session } = await buildShoot();
-    const dest = await makeTempDir('pickframe-exp-flat-');
+    const dest = await makeTempDir('pickloupe-exp-flat-');
 
     const res = await runExport(session, source, {
       sessionId: session.id,
@@ -112,7 +112,7 @@ describe('exportService', () => {
 
   it('moves picks and their companion RAW files out of source folder', async () => {
     const { root, source, session } = await buildShoot();
-    const dest = await makeTempDir('pickframe-exp-move-');
+    const dest = await makeTempDir('pickloupe-exp-move-');
 
     const res = await runExport(session, source, {
       sessionId: session.id,

@@ -39,7 +39,7 @@ jobs:
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: pickframe-${{ matrix.os }}
+          name: pickloupe-${{ matrix.os }}
           path: |
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg

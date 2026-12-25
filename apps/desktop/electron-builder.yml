@@ -1,5 +1,5 @@
-appId: com.pickframe.app
-productName: PickFrame
+appId: com.pickloupe.app
+productName: PickLoupe
 directories:
   app: stage
   buildResources: build
@@ -23,22 +23,22 @@ win:
     - target: nsis
       arch:
         - x64
-  artifactName: PickFrame-Setup-${version}-${arch}.${ext}
+  artifactName: PickLoupe-Setup-${version}-${arch}.${ext}
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: PickFrame
+  shortcutName: PickLoupe
 mac:
   category: public.app-category.photography
   icon: build/icon.png
   target:
     - target: dmg
-  artifactName: PickFrame-${version}-${arch}.${ext}
+  artifactName: PickLoupe-${version}-${arch}.${ext}
 linux:
   category: Graphics;Photography
   icon: build/icon.png
   target:
     - target: AppImage
-  artifactName: PickFrame-${version}-${arch}.${ext}
+  artifactName: PickLoupe-${version}-${arch}.${ext}

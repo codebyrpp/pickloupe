@@ -4,7 +4,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
-import type { ExportRequest } from '@pickframe/shared';
+import type { ExportRequest } from '@pickloupe/shared';
 import { loadServerConfig, type ServerConfig } from './config.js';
 import { runExport } from './services/exportService.js';
 import { browseDirectory } from './services/fsBrowser.js';
@@ -18,7 +18,7 @@ export function isLoopbackIp(ip: string | undefined): boolean {
   return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
 }
 
-export interface PickframeServer {
+export interface PickloupeServer {
   app: FastifyInstance;
   config: ServerConfig;
   hub: RealtimeHub;
@@ -27,7 +27,7 @@ export interface PickframeServer {
   imagePipeline: ImagePipeline;
 }
 
-export async function createServer(overrides?: Partial<ServerConfig>): Promise<PickframeServer> {
+export async function createServer(overrides?: Partial<ServerConfig>): Promise<PickloupeServer> {
   const config = loadServerConfig(overrides);
   const sessionStore = new SessionStore(config.sessionsDir);
   const imagePipeline = new ImagePipeline(config.cacheDir);
@@ -47,7 +47,7 @@ export async function createServer(overrides?: Partial<ServerConfig>): Promise<P
 
   const extractToken = (request: FastifyRequest): string | undefined => {
     const query = request.query as Record<string, string | undefined>;
-    const header = request.headers['x-pickframe-token'];
+    const header = request.headers['x-pickloupe-token'];
     if (typeof header === 'string' && header.length > 0) return header;
     return query?.token;
   };

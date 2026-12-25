@@ -1,4 +1,4 @@
-import type { BurstGroup, PhotoItem } from '@pickframe/shared';
+import type { BurstGroup, PhotoItem } from '@pickloupe/shared';
 
 export interface ScannedShoot {
   photos: Omit<PhotoItem, 'status' | 'rotation'>[];

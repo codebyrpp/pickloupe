@@ -12,7 +12,7 @@ import {
   type WsClientMessage,
   type WsServerMessage,
   type ZoomState,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 import type { LoadedSession, SessionStore } from '../services/sessionStore.js';
 
 export class RealtimeHub {

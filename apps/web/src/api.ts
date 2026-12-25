@@ -6,7 +6,7 @@ import type {
   PairingInfo,
   SessionData,
   SessionSummary,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 
 async function readJsonOrThrow<T>(res: Response): Promise<T> {
   if (!res.ok) {

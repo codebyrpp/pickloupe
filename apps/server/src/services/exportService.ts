@@ -6,7 +6,7 @@ import type {
   ListFormat,
   PhotoItem,
   SessionData,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 import type { PhotoSource } from '../sources/types.js';
 
 function escapeCsvCell(value: string): string {
@@ -94,7 +94,7 @@ export async function runExport(
   if (request.mode === 'list') {
     const format: ListFormat = request.listFormat ?? 'txt';
     const content = buildFilenameList(selected, format, Boolean(request.useRelativePath));
-    const safeName = session.name.replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'pickframe';
+    const safeName = session.name.replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'pickloupe';
     const rawCount = selected.filter((p) => Boolean(p.companionRaw)).length;
     return {
       mode: 'list',

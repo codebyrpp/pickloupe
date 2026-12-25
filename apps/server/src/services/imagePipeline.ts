@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import heicConvert from 'heic-convert';
-import type { PhotoItem } from '@pickframe/shared';
+import type { PhotoItem } from '@pickloupe/shared';
 
 // Prevent Windows file descriptor caching so Move exports never fail with EBUSY/EPERM.
 sharp.cache(false);

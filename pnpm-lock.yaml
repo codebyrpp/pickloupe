@@ -14,10 +14,10 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@pickframe/server':
+      '@pickloupe/server':
         specifier: workspace:*
         version: link:../server
-      '@pickframe/shared':
+      '@pickloupe/shared':
         specifier: workspace:*
         version: link:../../packages/shared
     devDependencies:
@@ -48,7 +48,7 @@ importers:
       '@fastify/websocket':
         specifier: ^11.0.1
         version: 11.3.8
-      '@pickframe/shared':
+      '@pickloupe/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       exifr:
@@ -91,7 +91,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@pickframe/shared':
+      '@pickloupe/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       lucide-react:

@@ -1,4 +1,4 @@
-export interface PickframeDesktopBridge {
+export interface PickloupeDesktopBridge {
   isDesktop: true;
   platform: string;
   version: string;
@@ -9,11 +9,11 @@ export interface PickframeDesktopBridge {
 
 declare global {
   interface Window {
-    pickframeDesktop?: PickframeDesktopBridge;
+    pickloupeDesktop?: PickloupeDesktopBridge;
   }
 }
 
-export function getDesktopBridge(): PickframeDesktopBridge | null {
+export function getDesktopBridge(): PickloupeDesktopBridge | null {
   if (typeof window === 'undefined') return null;
-  return window.pickframeDesktop?.isDesktop ? window.pickframeDesktop : null;
+  return window.pickloupeDesktop?.isDesktop ? window.pickloupeDesktop : null;
 }

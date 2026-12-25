@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import os from 'node:os';
 import QRCode from 'qrcode';
-import type { PairingInfo } from '@pickframe/shared';
+import type { PairingInfo } from '@pickloupe/shared';
 
 const VIRTUAL_ADAPTER_RE =
   /vethernet|wsl|docker|vmware|virtualbox|vbox|hyper-v|tailscale|zerotier|hamachi|loopback|tun|tap/i;

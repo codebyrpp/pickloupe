@@ -31,9 +31,9 @@ import {
   type PhotoItem,
   type TriageStatus,
   type ZoomState,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 import { photoUrl } from '../../api';
-import { usePickframeSocket } from '../../hooks/usePickframeSocket';
+import { usePickloupeSocket } from '../../hooks/usePickloupeSocket';
 import { useProgressivePhoto } from '../../hooks/useProgressivePhoto';
 import { useThrottledZoom } from '../../hooks/useThrottledZoom';
 
@@ -45,14 +45,14 @@ function readInitialToken(): string | null {
   const urlToken = params.get('token');
   if (urlToken) {
     try {
-      sessionStorage.setItem('pickframe_remote_token', urlToken);
+      sessionStorage.setItem('pickloupe_remote_token', urlToken);
     } catch {
       // ignore storage errors
     }
     return urlToken;
   }
   try {
-    return sessionStorage.getItem('pickframe_remote_token');
+    return sessionStorage.getItem('pickloupe_remote_token');
   } catch {
     return null;
   }
@@ -60,7 +60,7 @@ function readInitialToken(): string | null {
 
 export function PhoneRemote() {
   const [token] = useState<string | null>(() => readInitialToken());
-  const { connectionState, session, view, send, updateLocalZoom, reconnectNow } = usePickframeSocket({
+  const { connectionState, session, view, send, updateLocalZoom, reconnectNow } = usePickloupeSocket({
     role: 'phone',
     token,
     enabled: Boolean(token),
@@ -249,7 +249,7 @@ export function PhoneRemote() {
         <WifiOff className="mb-4 h-10 w-10" style={{ color: 'var(--reject)' }} />
         <h1 className="mb-2 text-lg font-semibold">Pairing link expired or invalid</h1>
         <p className="max-w-xs text-sm" style={{ color: 'var(--ink-secondary)' }}>
-          Open PickFrame on your computer, click Pair phone, and scan the new QR code.
+          Open PickLoupe on your computer, click Pair phone, and scan the new QR code.
         </p>
       </div>
     );
@@ -261,7 +261,7 @@ export function PhoneRemote() {
         <RefreshCw className="mb-4 h-10 w-10" style={{ color: 'var(--accent-warm)' }} />
         <h1 className="mb-2 text-lg font-semibold">Connected on another device</h1>
         <p className="mb-5 max-w-xs text-sm" style={{ color: 'var(--ink-secondary)' }}>
-          Only one phone can control PickFrame at a time. Tap below to take control back.
+          Only one phone can control PickLoupe at a time. Tap below to take control back.
         </p>
         <button
           type="button"
@@ -333,7 +333,7 @@ export function PhoneRemote() {
             style={{ backgroundColor: statusColor }}
           />
           <span className="truncate text-sm font-semibold">
-            {session ? session.name : 'PickFrame Remote'}
+            {session ? session.name : 'PickLoupe Remote'}
           </span>
         </div>
 

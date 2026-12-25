@@ -11,7 +11,7 @@ import {
   type PhotoItem,
   type TriageStatus,
   type ZoomState,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 import { useProgressivePhoto } from '../../hooks/useProgressivePhoto';
 import { ZoomControls } from './ZoomControls';
 

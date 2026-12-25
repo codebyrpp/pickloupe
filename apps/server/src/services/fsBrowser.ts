@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { FsBrowseEntry, FsBrowseResult, FsShortcut } from '@pickframe/shared';
+import type { FsBrowseEntry, FsBrowseResult, FsShortcut } from '@pickloupe/shared';
 
 async function isReadableDir(dirPath: string): Promise<boolean> {
   try {

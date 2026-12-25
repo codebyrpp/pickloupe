@@ -5,7 +5,7 @@ import {
   minimapPointToZoom,
   type RotationDegrees,
   type ZoomState,
-} from '@pickframe/shared';
+} from '@pickloupe/shared';
 import { photoUrl } from '../../api';
 
 interface ZoomMinimapProps {

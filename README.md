@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="./apps/web/public/favicon.svg" alt="PickFrame logo" width="76" height="76" />
+<img src="./apps/web/public/favicon.svg" alt="PickLoupe logo" width="76" height="76" />
 
-# PickFrame
+# PickLoupe
 
 Pick photos on your desktop viewer and triage them from your phone.
 
-PickFrame is a local photo-picking app. Open a folder on your computer, scan a QR code on Wi-Fi, and mark photos as Keep, Maybe, or Reject from your phone browser.
+PickLoupe is a local photo-picking app. Open a folder on your computer, scan a QR code on Wi-Fi, and mark photos as Keep, Maybe, or Reject from your phone browser.
 
 [![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -17,19 +17,19 @@ PickFrame is a local photo-picking app. Open a folder on your computer, scan a Q
 
 <br />
 
-<img src="./docs/screenshots/desktop-viewer.webp" alt="PickFrame desktop viewer in dark theme" width="100%" />
+<img src="./docs/screenshots/desktop-viewer.webp" alt="PickLoupe desktop viewer in dark theme" width="100%" />
 
 </div>
 
 ---
 
-## Why PickFrame
+## Why PickLoupe
 
-Sorting hundreds of photos from a photographer by dragging files into folders is slow. PickFrame separates picking from file operations.
+Sorting hundreds of photos from a photographer by dragging files into folders is slow. PickLoupe separates picking from file operations.
 
-- **Local and non-destructive.** PickFrame reads your source folder without modifying it. It stores triage decisions and thumbnails in your OS app-data directory until you run an export.
+- **Local and non-destructive.** PickLoupe reads your source folder without modifying it. It stores triage decisions and thumbnails in your OS app-data directory until you run an export.
 - **Browser-based phone remote.** Scan a QR code on the same Wi-Fi network to control the desktop viewer from Safari or Chrome. No phone app install is required.
-- **Format and burst support.** PickFrame reads JPEG, PNG, WebP, and HEIC files. It pairs RAW and JPEG files that share a basename across CR2, CR3, NEF, ARW, DNG, RAF, ORF, and RW2 extensions, and it groups burst shots taken 3 seconds apart or less.
+- **Format and burst support.** PickLoupe reads JPEG, PNG, WebP, and HEIC files. It pairs RAW and JPEG files that share a basename across CR2, CR3, NEF, ARW, DNG, RAF, ORF, and RW2 extensions, and it groups burst shots taken 3 seconds apart or less.
 
 ---
 
@@ -45,7 +45,7 @@ The phone remote connects over WebSocket and sends triage and zoom actions to th
 
 ### Zoom and minimap
 
-Scroll wheel and trackpad pinch zoom toward the cursor from 100% to 500%. Above 125%, PickFrame loads and decodes the full-resolution image in the background before swapping it in. While zoomed, a corner minimap shows the active viewport and lets you click or drag to pan.
+Scroll wheel and trackpad pinch zoom toward the cursor from 100% to 500%. Above 125%, PickLoupe loads and decodes the full-resolution image in the background before swapping it in. While zoomed, a corner minimap shows the active viewport and lets you click or drag to pan.
 
 <img src="./docs/screenshots/zoom-minimap.webp" alt="Desktop viewer zoomed to 250 percent with corner minimap" width="100%" />
 
@@ -57,15 +57,15 @@ Compare mode displays up to 4 photos side by side or opens a detected burst dire
 
 ### Dark and light themes
 
-PickFrame includes a dark theme and a light theme that you can toggle from the top bar.
+PickLoupe includes a dark theme and a light theme that you can toggle from the top bar.
 
-<img src="./docs/screenshots/light-theme.webp" alt="PickFrame light theme" width="100%" />
+<img src="./docs/screenshots/light-theme.webp" alt="PickLoupe light theme" width="100%" />
 
 ---
 
 ## Features
 
-| Area | What PickFrame does |
+| Area | What PickLoupe does |
 | --- | --- |
 | Triage and filters | Mark photos as Keep, Maybe, or Reject, undo previous decisions, and filter by All, Unreviewed, Keeps, Maybes, or Rejected. |
 | Zoom and pan | Zoom continuously from 100% to 500% toward the cursor, double-click to toggle between Fit and 200%, pan by dragging or via the corner minimap, and load full-resolution images above 125%. |
@@ -80,13 +80,13 @@ PickFrame includes a dark theme and a light theme that you can toggle from the t
 
 ### Desktop app installers
 
-Download the installer for your system from the [latest GitHub release](https://github.com/codebyrpp/pickframe/releases/latest). No Node.js install is required.
+Download the installer for your system from the [latest GitHub release](https://github.com/codebyrpp/pickloupe/releases/latest). No Node.js install is required.
 
 - Windows installer ends in `.exe`.
 - macOS installer ends in `.dmg`.
 - Linux installer ends in `.AppImage`.
 
-The desktop app runs PickFrame in a native window and opens folders through your system folder picker.
+The desktop app runs PickLoupe in a native window and opens folders through your system folder picker.
 
 ### Run from a terminal
 
@@ -96,19 +96,19 @@ The desktop app runs PickFrame in a native window and opens folders through your
 - [pnpm](https://pnpm.io/) 9 or newer, or enable it with `corepack enable`
 
 ```bash
-git clone https://github.com/codebyrpp/pickframe.git
-cd pickframe
+git clone https://github.com/codebyrpp/pickloupe.git
+cd pickloupe
 pnpm install
 pnpm build
 pnpm start
 ```
 
-PickFrame binds to `http://localhost:4173`, increments the port if 4173 is in use, and opens the desktop viewer in your browser.
+PickLoupe binds to `http://localhost:4173`, increments the port if 4173 is in use, and opens the desktop viewer in your browser.
 
 ### Double-click launchers
 
-- On Windows, double-click `start-pickframe.bat`.
-- On macOS or Linux, double-click `start-pickframe.command`. Run `chmod +x start-pickframe.command` once if your system blocks execution.
+- On Windows, double-click `start-pickloupe.bat`.
+- On macOS or Linux, double-click `start-pickloupe.command`. Run `chmod +x start-pickloupe.command` once if your system blocks execution.
 
 ---
 
@@ -119,7 +119,7 @@ PickFrame binds to `http://localhost:4173`, increments the port if 4173 is in us
 3. Open the link in Safari or Chrome to connect to the active session.
 
 > [!TIP]
-> On Windows, Windows Defender Firewall may prompt you on first launch to allow `PickFrame.exe` or Node.js on Private networks. Click Allow so your phone can reach the local server over Wi-Fi.
+> On Windows, Windows Defender Firewall may prompt you on first launch to allow `PickLoupe.exe` or Node.js on Private networks. Click Allow so your phone can reach the local server over Wi-Fi.
 
 ---
 
@@ -156,20 +156,20 @@ PickFrame binds to `http://localhost:4173`, increments the port if 4173 is in us
 
 ## Configuration
 
-PickFrame stores session data and thumbnail caches outside your photo folders:
+PickLoupe stores session data and thumbnail caches outside your photo folders:
 
-- On Windows, `%APPDATA%\pickframe`
-- On macOS, `~/Library/Application Support/pickframe`
-- On Linux, `~/.config/pickframe`
+- On Windows, `%APPDATA%\pickloupe`
+- On macOS, `~/Library/Application Support/pickloupe`
+- On Linux, `~/.config/pickloupe`
 
 Optional environment variables:
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PICKFRAME_PORT` | `4173` | Server port. PickFrame increments the port if it is already in use. |
-| `PICKFRAME_HOST` | `0.0.0.0` | Bind address. `0.0.0.0` allows LAN phone pairing. |
-| `PICKFRAME_DATA_DIR` | OS app-data directory | Custom directory for sessions and cached thumbnails. |
-| `PICKFRAME_OPEN` | `0` | Set to `1` to open the desktop viewer in your browser on start. |
+| `PICKLOUPE_PORT` | `4173` | Server port. PickLoupe increments the port if it is already in use. |
+| `PICKLOUPE_HOST` | `0.0.0.0` | Bind address. `0.0.0.0` allows LAN phone pairing. |
+| `PICKLOUPE_DATA_DIR` | OS app-data directory | Custom directory for sessions and cached thumbnails. |
+| `PICKLOUPE_OPEN` | `0` | Set to `1` to open the desktop viewer in your browser on start. |
 
 ---
 
