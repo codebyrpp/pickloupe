@@ -3,9 +3,11 @@ packages:
   - "apps/*"
 
 allowBuilds:
+  electron: true
   esbuild: true
   sharp: true
 
 onlyBuiltDependencies:
+  - electron
   - esbuild
   - sharp

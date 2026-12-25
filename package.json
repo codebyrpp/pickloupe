@@ -5,10 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @pickframe/shared build && node scripts/dev.mjs",
-    "build": "pnpm --filter @pickframe/shared build && pnpm --filter @pickframe/server build && pnpm --filter @pickframe/web build",
+    "build": "pnpm --filter @pickframe/shared build && pnpm --filter @pickframe/server build && pnpm --filter @pickframe/web build && pnpm --filter @pickframe/desktop build",
     "start": "pnpm --filter @pickframe/server start -- --open",
     "test": "pnpm --filter @pickframe/shared build && pnpm --filter @pickframe/server test",
-    "typecheck": "pnpm --filter @pickframe/shared build && pnpm --filter @pickframe/server typecheck && pnpm --filter @pickframe/web typecheck"
+    "typecheck": "pnpm --filter @pickframe/shared build && pnpm --filter @pickframe/server build && pnpm --filter @pickframe/server typecheck && pnpm --filter @pickframe/web typecheck && pnpm --filter @pickframe/desktop typecheck",
+    "desktop:start": "pnpm build && pnpm --filter @pickframe/desktop start",
+    "desktop:pack": "pnpm build && pnpm --filter @pickframe/desktop pack",
+    "desktop:dist": "pnpm build && pnpm --filter @pickframe/desktop dist"
   },
   "engines": {
     "node": ">=20.0.0"

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FolderOpen, Loader2, Moon, Sun, Trash2, ArrowRight } from 'lucide-react';
 import type { SessionSummary } from '@pickframe/shared';
+import { getDesktopBridge } from '../../desktopBridge';
 import { FolderBrowserModal } from './FolderBrowserModal';
 
 interface LauncherViewProps {
@@ -24,6 +25,16 @@ export function LauncherView({
 }: LauncherViewProps) {
   const [browserOpen, setBrowserOpen] = useState(false);
   const [pathInput, setPathInput] = useState('');
+
+  const handleChooseFolder = async () => {
+    const bridge = getDesktopBridge();
+    if (bridge) {
+      const dir = await bridge.selectFolder({ title: 'Choose photo folder' });
+      if (dir) onOpenFolder(dir);
+      return;
+    }
+    setBrowserOpen(true);
+  };
 
   return (
     <div className="flex min-h-full flex-col">
@@ -82,7 +93,7 @@ export function LauncherView({
             <button
               type="button"
               disabled={opening}
-              onClick={() => setBrowserOpen(true)}
+              onClick={() => void handleChooseFolder()}
               className="flex shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
               style={{
                 backgroundColor: 'var(--accent-warm)',

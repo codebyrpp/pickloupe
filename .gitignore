@@ -6,3 +6,6 @@ Thumbs.db
 .env
 .env.local
 coverage/
+apps/desktop/build/
+apps/desktop/stage/
+apps/desktop/release/

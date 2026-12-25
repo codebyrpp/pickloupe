@@ -1,0 +1,28 @@
+{
+  "name": "@pickframe/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:bundle": "node scripts/bundle.mjs",
+    "build:icons": "node scripts/generate-icons.mjs",
+    "build": "pnpm run build:bundle",
+    "start": "pnpm run build:bundle && electron .",
+    "stage": "node scripts/prepare-stage.mjs",
+    "pack": "pnpm run build:bundle && pnpm run build:icons && pnpm run stage && electron-builder --config electron-builder.yml --dir",
+    "dist": "pnpm run build:bundle && pnpm run build:icons && pnpm run stage && electron-builder --config electron-builder.yml"
+  },
+  "dependencies": {
+    "@pickframe/server": "workspace:*",
+    "@pickframe/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.3"
+  }
+}

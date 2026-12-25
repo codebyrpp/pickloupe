@@ -78,15 +78,25 @@ PickFrame includes a dark theme and a light theme that you can toggle from the t
 
 ## Quick start
 
-### Requirements
+### Desktop app installers
+
+Download the installer for your system from the [latest GitHub release](https://github.com/codebyrpp/pickframe/releases/latest). No Node.js install is required.
+
+- Windows installer ends in `.exe`.
+- macOS installer ends in `.dmg`.
+- Linux installer ends in `.AppImage`.
+
+The desktop app runs PickFrame in a native window and opens folders through your system folder picker.
+
+### Run from a terminal
+
+#### Requirements
 
 - [Node.js](https://nodejs.org/) 20 or newer
 - [pnpm](https://pnpm.io/) 9 or newer, or enable it with `corepack enable`
 
-### Run from a terminal
-
 ```bash
-git clone https://github.com/<your-username>/pickframe.git
+git clone https://github.com/codebyrpp/pickframe.git
 cd pickframe
 pnpm install
 pnpm build
@@ -109,7 +119,7 @@ PickFrame binds to `http://localhost:4173`, increments the port if 4173 is in us
 3. Open the link in Safari or Chrome to connect to the active session.
 
 > [!TIP]
-> On Windows, Windows Defender Firewall may prompt you on first launch to allow Node.js on Private networks. Click Allow so your phone can reach the local server over Wi-Fi.
+> On Windows, Windows Defender Firewall may prompt you on first launch to allow `PickFrame.exe` or Node.js on Private networks. Click Allow so your phone can reach the local server over Wi-Fi.
 
 ---
 
@@ -166,10 +176,12 @@ Optional environment variables:
 ## Development
 
 ```bash
-pnpm dev        # Run the Fastify backend and Vite dev server with hot reload
-pnpm typecheck  # Type-check the shared, server, and web packages
-pnpm test       # Run unit and WebSocket integration tests
-pnpm build      # Build all packages for production
+pnpm dev            # Run the Fastify backend and Vite dev server with hot reload
+pnpm typecheck      # Type-check the shared, server, web, and desktop packages
+pnpm test           # Run unit and WebSocket integration tests
+pnpm build          # Build all packages for production
+pnpm desktop:start  # Build and launch the Electron desktop app locally
+pnpm desktop:dist   # Build the desktop installer for your current OS
 ```
 
 ---

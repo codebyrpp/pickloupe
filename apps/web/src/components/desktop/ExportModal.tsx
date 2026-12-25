@@ -5,6 +5,7 @@ import {
   Download,
   FileText,
   FolderInput,
+  FolderOpen,
   FolderOutput,
   Loader2,
   X,
@@ -18,6 +19,7 @@ import type {
   TriageStatus,
 } from '@pickframe/shared';
 import { executeExport } from '../../api';
+import { getDesktopBridge } from '../../desktopBridge';
 import { FolderBrowserModal } from './FolderBrowserModal';
 
 interface ExportModalProps {
@@ -41,6 +43,7 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
   const [result, setResult] = useState<ExportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const desktopBridge = getDesktopBridge();
 
   const statuses: TriageStatus[] = useMemo(() => {
     const out: TriageStatus[] = [];
@@ -142,6 +145,18 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
     a.download = result.filename ?? `pickframe_picks.${listFormat}`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleBrowseDestination = async () => {
+    if (desktopBridge) {
+      const dir = await desktopBridge.selectFolder({
+        title: 'Choose destination folder',
+        defaultPath: destinationDir.trim() || session.folderPath,
+      });
+      if (dir) setDestinationDir(dir);
+      return;
+    }
+    setPickerOpen(true);
   };
 
   return (
@@ -271,7 +286,7 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
                     />
                     <button
                       type="button"
-                      onClick={() => setPickerOpen(true)}
+                      onClick={() => void handleBrowseDestination()}
                       className="shrink-0 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-[var(--bg-elevated)]"
                       style={{
                         borderColor: 'var(--border-strong)',
@@ -394,19 +409,34 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
 
             {result && mode !== 'list' && (
               <div
-                className="rounded-xl border px-3.5 py-2.5 text-xs"
+                className="flex items-start justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs"
                 style={{
                   borderColor: result.errors.length > 0 ? 'var(--maybe)' : 'var(--keep)',
                   backgroundColor: result.errors.length > 0 ? 'var(--maybe-bg)' : 'var(--keep-bg)',
                   color: result.errors.length > 0 ? 'var(--maybe-ink)' : 'var(--keep-ink)',
                 }}
               >
-                {mode === 'copy' ? 'Copied' : 'Moved'} {result.count}{' '}
-                {result.count === 1 ? 'photo' : 'photos'}
-                {result.rawCount > 0 ? ` and ${result.rawCount} RAW files` : ''} to{' '}
-                {result.destinationDir}.
-                {result.errors.length > 0 && (
-                  <p className="mt-1 opacity-90">{result.errors.length} errors occurred.</p>
+                <div>
+                  {mode === 'copy' ? 'Copied' : 'Moved'} {result.count}{' '}
+                  {result.count === 1 ? 'photo' : 'photos'}
+                  {result.rawCount > 0 ? ` and ${result.rawCount} RAW files` : ''} to{' '}
+                  {result.destinationDir}.
+                  {result.errors.length > 0 && (
+                    <p className="mt-1 opacity-90">{result.errors.length} errors occurred.</p>
+                  )}
+                </div>
+                {desktopBridge && result.destinationDir && (
+                  <button
+                    type="button"
+                    onClick={() => void desktopBridge.revealFolder(result.destinationDir!)}
+                    className="flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium hover:opacity-80"
+                    style={{
+                      borderColor: 'currentColor',
+                    }}
+                  >
+                    <FolderOpen className="h-3 w-3" />
+                    Open folder
+                  </button>
                 )}
               </div>
             )}

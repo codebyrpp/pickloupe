@@ -1,0 +1,44 @@
+appId: com.pickframe.app
+productName: PickFrame
+directories:
+  app: stage
+  buildResources: build
+  output: release
+extraResources:
+  - from: ../web/dist
+    to: web
+asar: true
+asarUnpack:
+  - node_modules/sharp/**
+  - node_modules/@img/**
+  - node_modules/detect-libc/**
+  - node_modules/semver/**
+  - node_modules/color/**
+  - node_modules/color-*/**
+  - node_modules/libheif-js/**
+npmRebuild: false
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: PickFrame-Setup-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: PickFrame
+mac:
+  category: public.app-category.photography
+  icon: build/icon.png
+  target:
+    - target: dmg
+  artifactName: PickFrame-${version}-${arch}.${ext}
+linux:
+  category: Graphics;Photography
+  icon: build/icon.png
+  target:
+    - target: AppImage
+  artifactName: PickFrame-${version}-${arch}.${ext}

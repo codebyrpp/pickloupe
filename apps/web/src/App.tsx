@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getFilteredPhotos,
   isZoomed,
@@ -10,6 +10,7 @@ import {
   type TriageStatus,
 } from '@pickframe/shared';
 import { closeActiveSession, deleteSession, fetchSessions, openFolderSession } from './api';
+import { getDesktopBridge } from './desktopBridge';
 import { CompareStage } from './components/desktop/CompareStage';
 import { ExportModal } from './components/desktop/ExportModal';
 import { Filmstrip } from './components/desktop/Filmstrip';
@@ -85,6 +86,17 @@ function DesktopApp() {
       setOpening(false);
     }
   };
+
+  const handleOpenFolderRef = useRef(handleOpenFolder);
+  handleOpenFolderRef.current = handleOpenFolder;
+
+  useEffect(() => {
+    const bridge = getDesktopBridge();
+    if (!bridge) return;
+    return bridge.onOpenFolder((folderPath) => {
+      void handleOpenFolderRef.current(folderPath);
+    });
+  }, []);
 
   const handleBackToLauncher = async () => {
     await closeActiveSession();
