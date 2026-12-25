@@ -1,0 +1,16 @@
+{
+  "name": "pickframe",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @pickframe/shared build && node scripts/dev.mjs",
+    "build": "pnpm --filter @pickframe/shared build && pnpm --filter @pickframe/server build && pnpm --filter @pickframe/web build",
+    "start": "pnpm --filter @pickframe/server start -- --open",
+    "test": "pnpm --filter @pickframe/shared build && pnpm --filter @pickframe/server test",
+    "typecheck": "pnpm --filter @pickframe/shared build && pnpm --filter @pickframe/server typecheck && pnpm --filter @pickframe/web typecheck"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -1,0 +1,337 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  getFilteredPhotos,
+  isZoomed,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  stepZoom,
+  type PhotoItem,
+  type SessionSummary,
+  type TriageStatus,
+} from '@pickframe/shared';
+import { closeActiveSession, deleteSession, fetchSessions, openFolderSession } from './api';
+import { CompareStage } from './components/desktop/CompareStage';
+import { ExportModal } from './components/desktop/ExportModal';
+import { Filmstrip } from './components/desktop/Filmstrip';
+import { LauncherView } from './components/desktop/LauncherView';
+import { PairingModal } from './components/desktop/PairingModal';
+import { PhotoStage } from './components/desktop/PhotoStage';
+import { TopBar } from './components/desktop/TopBar';
+import { PhoneRemote } from './components/remote/PhoneRemote';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { usePickframeSocket } from './hooks/usePickframeSocket';
+import { useThrottledZoom } from './hooks/useThrottledZoom';
+
+function DesktopApp() {
+  const { session, view, triageFlash, send, updateLocalZoom, setSession, setView } = usePickframeSocket({
+    role: 'desktop',
+  });
+  const { setZoom, resetZoom, toggleZoom } = useThrottledZoom({
+    zoom: view.zoom,
+    updateLocalZoom,
+    send,
+  });
+
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      const saved = localStorage.getItem('pickframe_theme');
+      return saved === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [opening, setOpening] = useState(false);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const [showInfo, setShowInfo] = useState(true);
+  const [pairingOpen, setPairingOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('pickframe_theme', theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  const refreshSessions = useCallback(async () => {
+    try {
+      const res = await fetchSessions();
+      setSessions(res.sessions);
+    } catch {
+      // ignore transient error
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!session) {
+      void refreshSessions();
+    }
+  }, [session, refreshSessions]);
+
+  const handleOpenFolder = async (folderPath: string) => {
+    setOpening(true);
+    setOpenError(null);
+    try {
+      const res = await openFolderSession(folderPath);
+      setSession(res.session);
+      setView(res.view);
+    } catch (err) {
+      setOpenError((err as Error).message);
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  const handleBackToLauncher = async () => {
+    await closeActiveSession();
+    setSession(null);
+    void refreshSessions();
+  };
+
+  const handleDeleteSession = async (id: string) => {
+    await deleteSession(id);
+    void refreshSessions();
+  };
+
+  const filteredPhotos = useMemo(() => {
+    if (!session) return [];
+    return getFilteredPhotos(session.photos, view.filter, view.subfolder);
+  }, [session, view.filter, view.subfolder]);
+
+  const activeIndex = useMemo(
+    () => filteredPhotos.findIndex((p) => p.id === view.activePhotoId),
+    [filteredPhotos, view.activePhotoId]
+  );
+
+  const activePhoto: PhotoItem | null = useMemo(() => {
+    if (activeIndex >= 0) return filteredPhotos[activeIndex];
+    if (!session || !view.activePhotoId) return null;
+    return session.photos.find((p) => p.id === view.activePhotoId) ?? null;
+  }, [activeIndex, filteredPhotos, session, view.activePhotoId]);
+
+  const preloadPhotos = useMemo(() => {
+    if (activeIndex < 0) return [];
+    const items: PhotoItem[] = [];
+    for (const offset of [1, 2, -1]) {
+      const p = filteredPhotos[activeIndex + offset];
+      if (p) items.push(p);
+    }
+    return items;
+  }, [activeIndex, filteredPhotos]);
+
+  const activeBurstGroup = useMemo(() => {
+    if (!session || !activePhoto?.burstGroupId) return null;
+    return session.burstGroups.find((g) => g.id === activePhoto.burstGroupId) ?? null;
+  }, [session, activePhoto]);
+
+  const comparePhotos = useMemo(() => {
+    if (!session) return [];
+    const byId = new Map(session.photos.map((p) => [p.id, p]));
+    return view.comparePhotoIds.map((id) => byId.get(id)).filter((p): p is PhotoItem => Boolean(p));
+  }, [session, view.comparePhotoIds]);
+
+  const toggleComparePhoto = useCallback(
+    (photoId: string) => {
+      const current = view.comparePhotoIds;
+      let next: string[];
+      if (current.includes(photoId)) {
+        next = current.filter((id) => id !== photoId);
+      } else {
+        next = [...current, photoId].slice(-4);
+      }
+      send({
+        type: 'set_compare',
+        enabled: view.compareMode ? next.length > 0 : next.length >= 2,
+        photoIds: next,
+      });
+    },
+    [view.comparePhotoIds, view.compareMode, send]
+  );
+
+  const handleToggleCompareMode = useCallback(() => {
+    if (view.compareMode) {
+      send({ type: 'set_compare', enabled: false });
+      return;
+    }
+    if (activeBurstGroup) {
+      send({ type: 'compare_burst', burstGroupId: activeBurstGroup.id });
+      return;
+    }
+    if (view.comparePhotoIds.length >= 2) {
+      send({ type: 'set_compare', enabled: true, photoIds: view.comparePhotoIds });
+      return;
+    }
+    // Default: compare active photo with the next one in filmstrip if available
+    const ids: string[] = [];
+    if (activePhoto) ids.push(activePhoto.id);
+    if (activeIndex >= 0 && filteredPhotos[activeIndex + 1]) {
+      ids.push(filteredPhotos[activeIndex + 1].id);
+    } else if (activeIndex > 0 && filteredPhotos[activeIndex - 1]) {
+      ids.unshift(filteredPhotos[activeIndex - 1].id);
+    }
+    send({ type: 'set_compare', enabled: true, photoIds: ids });
+  }, [view.compareMode, view.comparePhotoIds, activeBurstGroup, activePhoto, activeIndex, filteredPhotos, send]);
+
+  const handleTriageActive = useCallback(
+    (status: TriageStatus) => {
+      if (!activePhoto || view.compareMode) return;
+      send({ type: 'triage', photoId: activePhoto.id, status, advance: true });
+    },
+    [activePhoto, view.compareMode, send]
+  );
+
+  const handleKeepWinner = useCallback(
+    (winnerId: string) => {
+      for (const p of comparePhotos) {
+        send({
+          type: 'triage',
+          photoId: p.id,
+          status: p.id === winnerId ? 'keep' : 'reject',
+          advance: false,
+        });
+      }
+      send({ type: 'navigate', photoId: winnerId });
+      send({ type: 'set_compare', enabled: false });
+    },
+    [comparePhotos, send]
+  );
+
+  useKeyboardShortcuts({
+    enabled: Boolean(session) && !pairingOpen && !exportOpen,
+    onNext: () => send({ type: 'navigate', direction: 'next' }),
+    onPrev: () => send({ type: 'navigate', direction: 'prev' }),
+    onKeep: () => handleTriageActive('keep'),
+    onMaybe: () => handleTriageActive('maybe'),
+    onReject: () => handleTriageActive('reject'),
+    onUndo: () => send({ type: 'undo' }),
+    onToggleZoom: toggleZoom,
+    onZoomIn: () => {
+      const nextScale = Math.min(MAX_ZOOM, stepZoom(view.zoom.scale, 'in'));
+      setZoom({ scale: nextScale, x: view.zoom.x, y: view.zoom.y }, true);
+    },
+    onZoomOut: () => {
+      const nextScale = Math.max(MIN_ZOOM, stepZoom(view.zoom.scale, 'out'));
+      if (nextScale <= MIN_ZOOM + 0.01) {
+        resetZoom();
+      } else {
+        setZoom({ scale: nextScale, x: view.zoom.x, y: view.zoom.y }, true);
+      }
+    },
+    onResetZoom: resetZoom,
+    onToggleCompare: handleToggleCompareMode,
+    onToggleInfo: () => setShowInfo((v) => !v),
+    onRotate: () => activePhoto && send({ type: 'rotate', photoId: activePhoto.id, delta: 90 }),
+    onExport: () => setExportOpen(true),
+    onEscape: () => {
+      if (exportOpen) setExportOpen(false);
+      else if (pairingOpen) setPairingOpen(false);
+      else if (isZoomed(view.zoom)) resetZoom();
+      else if (view.compareMode) send({ type: 'set_compare', enabled: false });
+    },
+  });
+
+  if (!session) {
+    return (
+      <LauncherView
+        sessions={sessions}
+        opening={opening}
+        error={openError}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        onOpenFolder={(dir) => void handleOpenFolder(dir)}
+        onDeleteSession={(id) => void handleDeleteSession(id)}
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <TopBar
+        session={session}
+        view={view}
+        theme={theme}
+        onBack={() => void handleBackToLauncher()}
+        onFilterChange={(filter, subfolder) => send({ type: 'set_filter', filter, subfolder })}
+        onSetTarget={(targetCount) => send({ type: 'set_target_count', targetCount })}
+        onToggleCompare={handleToggleCompareMode}
+        onOpenPairing={() => setPairingOpen(true)}
+        onOpenExport={() => setExportOpen(true)}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+      />
+
+      {view.compareMode ? (
+        <CompareStage
+          sessionId={session.id}
+          photos={comparePhotos}
+          zoom={view.zoom}
+          onZoomChange={setZoom}
+          onResetZoom={resetZoom}
+          onToggleZoom={toggleZoom}
+          onTriage={(photoId, status) => send({ type: 'triage', photoId, status, advance: false })}
+          onKeepWinner={handleKeepWinner}
+          onRemovePhoto={(photoId) => {
+            const next = view.comparePhotoIds.filter((id) => id !== photoId);
+            send({ type: 'set_compare', enabled: next.length > 0, photoIds: next });
+          }}
+          onDone={() => send({ type: 'set_compare', enabled: false })}
+        />
+      ) : (
+        <PhotoStage
+          sessionId={session.id}
+          photo={activePhoto}
+          preloadPhotos={preloadPhotos}
+          index={Math.max(0, activeIndex)}
+          total={filteredPhotos.length}
+          zoom={view.zoom}
+          canUndo={view.canUndo}
+          showInfo={showInfo}
+          burstGroup={activeBurstGroup}
+          isPinnedInCompare={Boolean(activePhoto && view.comparePhotoIds.includes(activePhoto.id))}
+          triageFlash={triageFlash}
+          onPrev={() => send({ type: 'navigate', direction: 'prev' })}
+          onNext={() => send({ type: 'navigate', direction: 'next' })}
+          onTriage={handleTriageActive}
+          onUndo={() => send({ type: 'undo' })}
+          onRotate={() => activePhoto && send({ type: 'rotate', photoId: activePhoto.id, delta: 90 })}
+          onZoomChange={setZoom}
+          onResetZoom={resetZoom}
+          onToggleZoom={toggleZoom}
+          onToggleInfo={() => setShowInfo((v) => !v)}
+          onTogglePinCompare={() => activePhoto && toggleComparePhoto(activePhoto.id)}
+          onCompareBurst={(burstGroupId) => send({ type: 'compare_burst', burstGroupId })}
+          onClearFilter={() => send({ type: 'set_filter', filter: 'all', subfolder: null })}
+        />
+      )}
+
+      <Filmstrip
+        sessionId={session.id}
+        photos={filteredPhotos}
+        activePhotoId={view.activePhotoId}
+        comparePhotoIds={view.comparePhotoIds}
+        onSelect={(photoId) => send({ type: 'navigate', photoId })}
+        onToggleComparePhoto={toggleComparePhoto}
+      />
+
+      <PairingModal
+        open={pairingOpen}
+        phoneConnected={view.phoneConnected}
+        onClose={() => setPairingOpen(false)}
+      />
+
+      <ExportModal
+        open={exportOpen}
+        session={session}
+        onClose={() => setExportOpen(false)}
+      />
+    </div>
+  );
+}
+
+export function App() {
+  const isRemote = window.location.pathname.startsWith('/remote');
+  return isRemote ? <PhoneRemote /> : <DesktopApp />;
+}

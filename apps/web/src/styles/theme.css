@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  --bg-canvas: #161513;
+  --bg-surface: #201e1b;
+  --bg-elevated: #2a2723;
+  --bg-stage: #11100e;
+  --border-subtle: #34302b;
+  --border-strong: #47413a;
+  --ink-primary: #f2ede6;
+  --ink-secondary: #a39b90;
+  --ink-muted: #787066;
+  --accent-warm: #e5a95c;
+  --accent-warm-soft: rgba(229, 169, 92, 0.16);
+  --accent-ink: #1a150f;
+  --keep: #4ade80;
+  --keep-bg: #1c3124;
+  --keep-ink: #dcfce7;
+  --maybe: #fbbf24;
+  --maybe-bg: #352b16;
+  --maybe-ink: #fef3c7;
+  --reject: #f87171;
+  --reject-bg: #371f1f;
+  --reject-ink: #fee2e2;
+  --shadow-popover: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="light"] {
+  --bg-canvas: #f6f4f0;
+  --bg-surface: #ffffff;
+  --bg-elevated: #efece6;
+  --bg-stage: #eae6de;
+  --border-subtle: #e2ddd5;
+  --border-strong: #cec7bc;
+  --ink-primary: #1e1c19;
+  --ink-secondary: #5f5951;
+  --ink-muted: #8a8277;
+  --accent-warm: #b8792a;
+  --accent-warm-soft: rgba(184, 121, 42, 0.12);
+  --accent-ink: #ffffff;
+  --keep: #16a34a;
+  --keep-bg: #dcfce7;
+  --keep-ink: #14532d;
+  --maybe: #d97706;
+  --maybe-bg: #fef3c7;
+  --maybe-ink: #78350f;
+  --reject: #dc2626;
+  --reject-bg: #fee2e2;
+  --reject-ink: #7f1d1d;
+  --shadow-popover: 0 18px 48px rgba(30, 28, 25, 0.14);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--accent-warm);
+    outline-offset: 2px;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom quiet scrollbars for filmstrip and lists */
+.quiet-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.quiet-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.quiet-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+.quiet-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-muted);
+}
+
+@keyframes triagePulse {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -12px) scale(0.95);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -6px) scale(0.97);
+  }
+}
+
+.animate-triage-pill {
+  animation: triagePulse 700ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-triage-pill {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* Mobile remote overscroll lock */
+.remote-shell {
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
