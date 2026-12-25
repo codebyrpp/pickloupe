@@ -1,34 +1,89 @@
+<div align="center">
+
+<img src="./apps/web/public/favicon.svg" alt="PickFrame logo" width="76" height="76" />
+
 # PickFrame
 
-**Pick photos on your big screen, triage from your phone.**
+Pick photos on your desktop viewer and triage them from your phone.
 
-PickFrame is a local, non-destructive photo-picking app built for culling large sets of photos (weddings, events, travel, studio shoots) without manually dragging files between folders. Open a local folder on your computer, scan a QR code with your phone over Wi-Fi, and swipe through your shoot while viewing full-size previews on your laptop or monitor.
+PickFrame is a local photo-picking app. Open a folder on your computer, scan a QR code on Wi-Fi, and mark photos as Keep, Maybe, or Reject from your phone browser.
+
+[![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=111)](https://react.dev/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=flat-square)](./LICENSE)
+
+[Quick start](#quick-start) | [Visual tour](#visual-tour) | [Pairing your phone](#pairing-your-phone) | [Controls and shortcuts](#controls-and-shortcuts) | [Configuration](#configuration)
+
+<br />
+
+<img src="./docs/screenshots/desktop-viewer.webp" alt="PickFrame desktop viewer in dark theme" width="100%" />
+
+</div>
+
+---
+
+## Why PickFrame
+
+Sorting hundreds of photos from a photographer by dragging files into folders is slow. PickFrame separates picking from file operations.
+
+- **Local and non-destructive.** PickFrame reads your source folder without modifying it. It stores triage decisions and thumbnails in your OS app-data directory until you run an export.
+- **Browser-based phone remote.** Scan a QR code on the same Wi-Fi network to control the desktop viewer from Safari or Chrome. No phone app install is required.
+- **Format and burst support.** PickFrame reads JPEG, PNG, WebP, and HEIC files. It pairs RAW and JPEG files that share a basename across CR2, CR3, NEF, ARW, DNG, RAF, ORF, and RW2 extensions, and it groups burst shots taken 3 seconds apart or less.
+
+---
+
+## Visual tour
+
+### Phone remote
+
+The phone remote connects over WebSocket and sends triage and zoom actions to the desktop viewer in real time.
+
+<p align="center">
+  <img src="./docs/screenshots/phone-remote.webp" alt="Phone remote showing swipe triage controls" width="300" />
+</p>
+
+### Zoom and minimap
+
+Scroll wheel and trackpad pinch zoom toward the cursor from 100% to 500%. Above 125%, PickFrame loads and decodes the full-resolution image in the background before swapping it in. While zoomed, a corner minimap shows the active viewport and lets you click or drag to pan.
+
+<img src="./docs/screenshots/zoom-minimap.webp" alt="Desktop viewer zoomed to 250 percent with corner minimap" width="100%" />
+
+### Side-by-side compare
+
+Compare mode displays up to 4 photos side by side or opens a detected burst directly. Zoom and pan stay synchronized across all visible tiles, and each tile has a Keep winner button.
+
+<img src="./docs/screenshots/compare-mode.webp" alt="Side-by-side compare mode" width="100%" />
+
+### Dark and light themes
+
+PickFrame includes a dark theme and a light theme that you can toggle from the top bar.
+
+<img src="./docs/screenshots/light-theme.webp" alt="PickFrame light theme" width="100%" />
 
 ---
 
 ## Features
 
-- **Zero-install Phone Remote**: Scan a QR code on the same Wi-Fi network to control PickFrame from your phone browser—no app store install required.
-- **Non-Destructive Triage**: Mark photos as **Keep**, **Maybe**, or **Reject** with full **Undo**. Original folders are never modified until you explicitly export.
-- **Friendly Zoom & Pan**:
-  - Smooth continuous zoom from Fit (`100%`) up to `500%`, with zero-flash background full-resolution loading above `125%`.
-  - Scroll-wheel / trackpad pinch zoom toward the cursor, click-and-drag pan, double-click Fit ↔ `200%`, and a corner minimap navigator.
-  - Dedicated **Zoom** mode on the phone remote with 2-finger pinch, 1-finger pan, and live mirroring onto the desktop screen.
-- **Side-by-Side Compare & Burst Detection**: Automatically groups rapid-fire bursts (`≤ 3s` apart) and lets you compare photos side by side with synchronized zoom and pan.
-- **Smart Format Support**: Handles JPEG, PNG, WebP, HEIC, and pairs RAW+JPEG files (`.CR2`, `.CR3`, `.NEF`, `.ARW`, `.DNG`, `.RAF`, `.ORF`, `.RW2`) so paired files stay together on export.
-- **Flexible Export**: Copy picks to a new folder, Move picks out, or export a plain-text filename list (ideal for sending selections back to a photographer).
-- **Studio Themes**: Warm Dark Studio and Light Gallery themes.
+| Area | What PickFrame does |
+| --- | --- |
+| Triage and filters | Mark photos as Keep, Maybe, or Reject, undo previous decisions, and filter by All, Unreviewed, Keeps, Maybes, or Rejected. |
+| Zoom and pan | Zoom continuously from 100% to 500% toward the cursor, double-click to toggle between Fit and 200%, pan by dragging or via the corner minimap, and load full-resolution images above 125%. |
+| Phone remote | Pair over LAN with a QR code, swipe to triage, or enter Zoom mode for two-finger pinch and one-finger pan mirrored onto the desktop viewer. |
+| Compare and bursts | Group burst shots taken within 3 seconds, compare up to 4 photos side by side with synced zoom and pan, and pick a winner in one click. |
+| Formats | Decode JPEG, PNG, WebP, and HEIC images, and keep paired RAW files linked to their JPEG counterpart during export. |
+| Export | Copy selected photos to a target folder, move them out of the source folder, or export a plain-text filename list. |
 
 ---
 
-## Requirements
+## Quick start
 
-- [Node.js](https://nodejs.org/) **20+**
-- [pnpm](https://pnpm.io/) **9+** (or enable via `corepack enable`)
+### Requirements
 
----
+- [Node.js](https://nodejs.org/) 20 or newer
+- [pnpm](https://pnpm.io/) 9 or newer, or enable it with `corepack enable`
 
-## Quick Start
+### Run from a terminal
 
 ```bash
 git clone https://github.com/<your-username>/pickframe.git
@@ -38,69 +93,81 @@ pnpm build
 pnpm start
 ```
 
-PickFrame starts a local server (default `http://localhost:4173`) and automatically opens your browser.
+PickFrame binds to `http://localhost:4173`, increments the port if 4173 is in use, and opens the desktop viewer in your browser.
 
-### Double-Click Launchers
-- **Windows**: Double-click `start-pickframe.bat`
-- **macOS / Linux**: Double-click `start-pickframe.command` (run `chmod +x start-pickframe.command` once on macOS/Linux if needed)
+### Double-click launchers
 
----
-
-## Pairing Your Phone
-
-1. Make sure your computer and phone are on the **same Wi-Fi network**.
-2. Click **Pair Phone** in the top bar (or scan the QR code shown on screen).
-3. Your phone opens the PickFrame remote directly in Safari / Chrome.
-
-> **Windows Firewall note:** On first launch, Windows Defender Firewall may ask whether to allow Node.js to communicate on **Private networks**. Click **Allow** so your phone can reach the local server over Wi-Fi.
+- On Windows, double-click `start-pickframe.bat`.
+- On macOS or Linux, double-click `start-pickframe.command`. Run `chmod +x start-pickframe.command` once if your system blocks execution.
 
 ---
 
-## Controls & Shortcuts
+## Pairing your phone
 
-### Desktop Keyboard
-| Key | Action |
+1. Connect your computer and phone to the same Wi-Fi network.
+2. Click Pair phone in the top bar and scan the QR code with your phone camera.
+3. Open the link in Safari or Chrome to connect to the active session.
+
+> [!TIP]
+> On Windows, Windows Defender Firewall may prompt you on first launch to allow Node.js on Private networks. Click Allow so your phone can reach the local server over Wi-Fi.
+
+---
+
+## Controls and shortcuts
+
+<details open>
+<summary>Desktop keyboard and mouse</summary>
+
+| Input | Action |
 | --- | --- |
-| `K` / `1` | Mark **Keep** |
-| `M` / `2` | Mark **Maybe** |
-| `X` / `3` / `Backspace` | Mark **Reject** |
-| `←` / `→` | Previous / Next photo |
-| `Z` or Double-click | Toggle Fit ↔ `200%` zoom |
-| `+` / `-` / `0` | Zoom in / Zoom out / Reset to Fit |
-| `R` | Rotate 90° |
-| `C` | Toggle Side-by-Side Compare |
-| `Ctrl+Z` / `Cmd+Z` | Undo last decision |
-| `Esc` | Reset zoom (or exit Compare mode) |
+| `K` or `1` | Mark Keep |
+| `M` or `2` | Mark Maybe |
+| `R`, `X`, `3`, or `Backspace` | Mark Reject |
+| `Left arrow` or `Right arrow` | Move to the previous or next photo |
+| `Scroll` or `Trackpad pinch` | Zoom toward the cursor between 100% and 500% |
+| `Click and drag` | Pan the zoomed photo, or drag inside the corner minimap |
+| `Double-click` or `Z` | Toggle between Fit and 200% zoom |
+| `+`, `-`, or `0` | Zoom in, zoom out, or reset to Fit |
+| `C` | Toggle Compare mode |
+| `Ctrl+Z` or `Cmd+Z` | Undo the last decision |
+| `Esc` | Reset zoom, or exit Compare mode if already at Fit |
 
-### Phone Remote
-- **Triage mode**: Swipe right (**Keep**), left (**Reject**), up (**Maybe**), or tap the bottom action buttons.
-- **Zoom mode**: Tap **Zoom** to pause swiping, then pinch with two fingers, drag with one finger, double-tap for `200%`, or use `-` / `Fit` / `+` one-handed controls. Your desktop screen mirrors the zoomed region live.
+</details>
+
+<details>
+<summary>Phone remote gestures</summary>
+
+- In triage mode, swipe right to mark Keep, swipe left to mark Reject, swipe up to mark Maybe, or tap the bottom buttons.
+- In zoom mode, tap Zoom to pause swipe triage. Pinch with two fingers to zoom, drag with one finger to pan, double-tap to toggle between Fit and 200%, or use the `-`, `Fit`, and `+` buttons. The desktop viewer mirrors the zoomed region live.
+
+</details>
 
 ---
 
 ## Configuration
 
-PickFrame stores session state and thumbnail caches outside your photo folders:
-- **Windows**: `%APPDATA%\pickframe`
-- **macOS**: `~/Library/Application Support/pickframe`
-- **Linux**: `~/.config/pickframe`
+PickFrame stores session data and thumbnail caches outside your photo folders:
+
+- On Windows, `%APPDATA%\pickframe`
+- On macOS, `~/Library/Application Support/pickframe`
+- On Linux, `~/.config/pickframe`
 
 Optional environment variables:
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PICKFRAME_PORT` | `4173` | Server port (auto-increments if already in use) |
-| `PICKFRAME_HOST` | `0.0.0.0` | Bind address (`0.0.0.0` allows LAN phone pairing) |
-| `PICKFRAME_DATA_DIR` | OS app-data dir | Custom directory for sessions and image cache |
-| `PICKFRAME_OPEN` | `0` | Set to `1` to auto-open the desktop viewer on start |
+| `PICKFRAME_PORT` | `4173` | Server port. PickFrame increments the port if it is already in use. |
+| `PICKFRAME_HOST` | `0.0.0.0` | Bind address. `0.0.0.0` allows LAN phone pairing. |
+| `PICKFRAME_DATA_DIR` | OS app-data directory | Custom directory for sessions and cached thumbnails. |
+| `PICKFRAME_OPEN` | `0` | Set to `1` to open the desktop viewer in your browser on start. |
 
 ---
 
 ## Development
 
 ```bash
-pnpm dev        # Run backend + Vite dev server with hot reload
-pnpm typecheck  # Type-check shared, server, and web packages
+pnpm dev        # Run the Fastify backend and Vite dev server with hot reload
+pnpm typecheck  # Type-check the shared, server, and web packages
 pnpm test       # Run unit and WebSocket integration tests
 pnpm build      # Build all packages for production
 ```
