@@ -11,3 +11,7 @@ onlyBuiltDependencies:
   - electron
   - esbuild
   - sharp
+
+overrides:
+  tsx: 4.19.4
+  esbuild: 0.25.12
