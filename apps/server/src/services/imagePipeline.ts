@@ -9,10 +9,10 @@ sharp.cache(false);
 
 export type ImageSize = 'thumb' | 'preview' | 'full';
 
-const SIZE_CONFIG: Record<ImageSize, { maxDim: number; quality: number }> = {
-  thumb: { maxDim: 320, quality: 75 },
-  preview: { maxDim: 1600, quality: 82 },
-  full: { maxDim: 4096, quality: 92 },
+const SIZE_CONFIG: Record<ImageSize, { maxDim: number; quality: number; suffix: string }> = {
+  thumb: { maxDim: 384, quality: 80, suffix: '_384' },
+  preview: { maxDim: 1600, quality: 82, suffix: '' },
+  full: { maxDim: 4096, quality: 92, suffix: '' },
 };
 
 const HEIC_EXTS = new Set(['.heic', '.heif']);
@@ -20,9 +20,39 @@ const HEIC_EXTS = new Set(['.heic', '.heif']);
 export class ImagePipeline {
   private readonly cacheDir: string;
   private readonly inFlight = new Map<string, Promise<Buffer>>();
+  private activeInteractiveCount = 0;
 
   constructor(cacheDir: string) {
     this.cacheDir = cacheDir;
+  }
+
+  hasActiveInteractiveWork(): boolean {
+    return this.activeInteractiveCount > 0;
+  }
+
+  getCacheFilePath(
+    sessionId: string,
+    photo: Pick<PhotoItem, 'id' | 'mtimeMs'>,
+    size: ImageSize
+  ): string {
+    const cfg = SIZE_CONFIG[size];
+    return path.join(this.cacheDir, sessionId, size, `${photo.id}_${photo.mtimeMs}${cfg.suffix}.jpg`);
+  }
+
+  async ensureThumbFile(
+    sessionId: string,
+    photo: Pick<PhotoItem, 'id' | 'extension' | 'mtimeMs'>,
+    sourcePath: string
+  ): Promise<string> {
+    const cacheFile = this.getCacheFilePath(sessionId, photo, 'thumb');
+    try {
+      await fs.access(cacheFile);
+      return cacheFile;
+    } catch {
+      // Cache miss — generate below
+    }
+    await this.renderImage(sessionId, photo, sourcePath, 'thumb');
+    return cacheFile;
   }
 
   async renderImage(
@@ -31,29 +61,35 @@ export class ImagePipeline {
     sourcePath: string,
     size: ImageSize
   ): Promise<Buffer> {
-    const cacheFile = path.join(
-      this.cacheDir,
-      sessionId,
-      size,
-      `${photo.id}_${photo.mtimeMs}.jpg`
-    );
+    const isInteractive = size === 'preview' || size === 'full';
+    if (isInteractive) {
+      this.activeInteractiveCount += 1;
+    }
 
     try {
-      return await fs.readFile(cacheFile);
-    } catch {
-      // Cache miss — generate below
-    }
+      const cacheFile = this.getCacheFilePath(sessionId, photo, size);
 
-    const existingPromise = this.inFlight.get(cacheFile);
-    if (existingPromise) {
-      return existingPromise;
-    }
+      try {
+        return await fs.readFile(cacheFile);
+      } catch {
+        // Cache miss — generate below
+      }
 
-    const task = this.generateAndCache(sourcePath, photo.extension, size, cacheFile).finally(() => {
-      this.inFlight.delete(cacheFile);
-    });
-    this.inFlight.set(cacheFile, task);
-    return task;
+      const existingPromise = this.inFlight.get(cacheFile);
+      if (existingPromise) {
+        return await existingPromise;
+      }
+
+      const task = this.generateAndCache(sourcePath, photo.extension, size, cacheFile).finally(() => {
+        this.inFlight.delete(cacheFile);
+      });
+      this.inFlight.set(cacheFile, task);
+      return await task;
+    } finally {
+      if (isInteractive) {
+        this.activeInteractiveCount = Math.max(0, this.activeInteractiveCount - 1);
+      }
+    }
   }
 
   private async generateAndCache(

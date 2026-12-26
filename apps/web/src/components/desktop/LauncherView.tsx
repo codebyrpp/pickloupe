@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FolderOpen, Loader2, Moon, Sun, Trash2, ArrowRight } from 'lucide-react';
+import { ArrowRight, FolderOpen, Loader2, Moon, Settings, Sun, Trash2 } from 'lucide-react';
 import type { SessionSummary } from '@pickloupe/shared';
 import { getDesktopBridge } from '../../desktopBridge';
 import { FolderBrowserModal } from './FolderBrowserModal';
@@ -10,6 +10,7 @@ interface LauncherViewProps {
   error: string | null;
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
+  onOpenSettings: () => void;
   onOpenFolder: (folderPath: string) => void;
   onDeleteSession: (id: string) => void;
 }
@@ -20,6 +21,7 @@ export function LauncherView({
   error,
   theme,
   onToggleTheme,
+  onOpenSettings,
   onOpenFolder,
   onDeleteSession,
 }: LauncherViewProps) {
@@ -56,18 +58,33 @@ export function LauncherView({
           <span className="text-base font-semibold tracking-tight">PickLoupe</span>
         </div>
 
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className="rounded-lg border p-2 transition-colors hover:bg-[var(--bg-elevated)]"
-          style={{
-            borderColor: 'var(--border-subtle)',
-            color: 'var(--ink-secondary)',
-          }}
-          title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-        >
-          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="rounded-lg border p-2 transition-colors hover:bg-[var(--bg-elevated)]"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--ink-secondary)',
+            }}
+            title="Settings"
+          >
+            <Settings className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="rounded-lg border p-2 transition-colors hover:bg-[var(--bg-elevated)]"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--ink-secondary)',
+            }}
+            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+        </div>
       </header>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-6 pb-16 pt-4">

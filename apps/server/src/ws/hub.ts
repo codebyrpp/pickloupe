@@ -6,7 +6,10 @@ import {
   isZoomed,
   normalizeZoomState,
   type ActiveViewState,
+  type ClusteringStatus,
+  type ClusterSensitivity,
   type FilterMode,
+  type PhotoCluster,
   type PhotoItem,
   type TriageStatus,
   type WsClientMessage,
@@ -15,8 +18,14 @@ import {
 } from '@pickloupe/shared';
 import type { LoadedSession, SessionStore } from '../services/sessionStore.js';
 
+export interface HubClusteringHooks {
+  onSetSensitivity?: (sensitivity: ClusterSensitivity) => Promise<void> | void;
+  onControl?: (action: 'start' | 'pause' | 'resume') => Promise<void> | void;
+}
+
 export class RealtimeHub {
   private readonly sessionStore: SessionStore;
+  private clusteringHooks: HubClusteringHooks = {};
   private desktopClients = new Set<WebSocket>();
   private phoneClient: WebSocket | null = null;
   private loaded: LoadedSession | null = null;
@@ -30,6 +39,8 @@ export class RealtimeHub {
     zoom: { ...DEFAULT_ZOOM },
     compareMode: false,
     comparePhotoIds: [],
+    compareClusterId: null,
+    clusterStackMode: false,
     phoneConnected: false,
     targetCount: null,
     canUndo: false,
@@ -37,6 +48,26 @@ export class RealtimeHub {
 
   constructor(sessionStore: SessionStore) {
     this.sessionStore = sessionStore;
+  }
+
+  setClusteringHooks(hooks: HubClusteringHooks): void {
+    this.clusteringHooks = hooks;
+  }
+
+  broadcastClusteringStatus(status: ClusteringStatus): void {
+    if (this.loaded) {
+      this.loaded.data.clustering = status;
+    }
+    this.broadcast({ type: 'clustering_status', status });
+  }
+
+  broadcastClustersUpdated(clusters: PhotoCluster[], status: ClusteringStatus): void {
+    if (this.loaded) {
+      this.loaded.data.clusters = clusters;
+      this.loaded.data.clustering = status;
+    }
+    // Intentionally never modifies view.activePhotoId or view.zoom
+    this.broadcast({ type: 'clusters_updated', clusters, status });
   }
 
   getLoadedSession(): LoadedSession | null {
@@ -78,6 +109,8 @@ export class RealtimeHub {
         zoom: { ...DEFAULT_ZOOM },
         compareMode: false,
         comparePhotoIds: [],
+        compareClusterId: null,
+        clusterStackMode: false,
         targetCount: null,
         canUndo: false,
       };
@@ -92,6 +125,8 @@ export class RealtimeHub {
         zoom: { ...DEFAULT_ZOOM },
         compareMode: false,
         comparePhotoIds: [],
+        compareClusterId: null,
+        clusterStackMode: false,
         targetCount: loaded.data.targetCount,
         canUndo: loaded.data.canUndo,
       };
@@ -228,14 +263,28 @@ export class RealtimeHub {
           this.view.activePhotoId = undone.restoreActivePhotoId;
           loaded.data.lastActivePhotoId = undone.restoreActivePhotoId;
         }
-        this.broadcast({
-          type: 'photo_updated',
-          photoId: undone.photo.id,
-          status: undone.photo.status,
-          rotation: undone.photo.rotation,
-          counts: loaded.data.counts,
-          canUndo: loaded.data.canUndo,
-        });
+        if (undone.photos.length === 1) {
+          const photo = undone.photos[0];
+          this.broadcast({
+            type: 'photo_updated',
+            photoId: photo.id,
+            status: photo.status,
+            rotation: photo.rotation,
+            counts: loaded.data.counts,
+            canUndo: loaded.data.canUndo,
+          });
+        } else {
+          this.broadcast({
+            type: 'photos_updated',
+            updates: undone.photos.map((photo) => ({
+              photoId: photo.id,
+              status: photo.status,
+              rotation: photo.rotation,
+            })),
+            counts: loaded.data.counts,
+            canUndo: loaded.data.canUndo,
+          });
+        }
         this.broadcast({ type: 'view_update', view: this.getViewState() });
         await this.sessionStore.saveSessionState(loaded);
         break;
@@ -306,6 +355,7 @@ export class RealtimeHub {
         if (!msg.enabled) {
           this.view.compareMode = false;
           this.view.comparePhotoIds = [];
+          this.view.compareClusterId = null;
         } else {
           const validIds = new Set(loaded.data.photos.map((p) => p.id));
           let ids = (msg.photoIds ?? this.view.comparePhotoIds).filter((id) => validIds.has(id));
@@ -324,10 +374,100 @@ export class RealtimeHub {
       case 'compare_burst': {
         const group = loaded.data.burstGroups.find((g) => g.id === msg.burstGroupId);
         if (!group) return;
+        this.view.compareClusterId = null;
         this.view.comparePhotoIds = group.photoIds.slice(0, 4);
         this.view.compareMode = this.view.comparePhotoIds.length > 0;
         this.resetZoom();
         this.broadcast({ type: 'view_update', view: this.getViewState() });
+        break;
+      }
+
+      case 'compare_cluster': {
+        const cluster = loaded.data.clusters.find((c) => c.id === msg.clusterId);
+        if (!cluster) return;
+        this.view.compareClusterId = cluster.id;
+        this.view.comparePhotoIds = cluster.photoIds.slice(0, 4);
+        this.view.compareMode = this.view.comparePhotoIds.length > 0;
+        this.resetZoom();
+        this.broadcast({ type: 'view_update', view: this.getViewState() });
+        break;
+      }
+
+      case 'set_cluster_sensitivity': {
+        if (
+          msg.sensitivity !== 'strict' &&
+          msg.sensitivity !== 'balanced' &&
+          msg.sensitivity !== 'loose'
+        ) {
+          return;
+        }
+        await this.clusteringHooks.onSetSensitivity?.(msg.sensitivity);
+        break;
+      }
+
+      case 'set_cluster_stack_mode': {
+        this.view.clusterStackMode = Boolean(msg.enabled);
+        this.broadcast({ type: 'view_update', view: this.getViewState() });
+        break;
+      }
+
+      case 'control_clustering': {
+        if (msg.action !== 'start' && msg.action !== 'pause' && msg.action !== 'resume') {
+          return;
+        }
+        await this.clusteringHooks.onControl?.(msg.action);
+        break;
+      }
+
+      case 'keep_cluster_winner': {
+        const validIds = new Set(loaded.data.photos.map((p) => p.id));
+        if (!validIds.has(msg.winnerPhotoId)) return;
+
+        let targetIds: string[];
+        if (msg.scope === 'cluster' && msg.clusterId) {
+          const cluster = loaded.data.clusters.find((c) => c.id === msg.clusterId);
+          targetIds = cluster ? [...cluster.photoIds] : [...this.view.comparePhotoIds];
+        } else {
+          targetIds = [...this.view.comparePhotoIds];
+        }
+        if (!targetIds.includes(msg.winnerPhotoId)) {
+          targetIds.push(msg.winnerPhotoId);
+        }
+        const uniqueTargets = Array.from(new Set(targetIds)).filter((id) => validIds.has(id));
+        if (uniqueTargets.length === 0) return;
+
+        const updates = uniqueTargets.map((photoId) => ({
+          photoId,
+          status: (photoId === msg.winnerPhotoId ? 'keep' : 'reject') as TriageStatus,
+        }));
+
+        const updatedPhotos = this.sessionStore.recordBatchTriage(
+          loaded,
+          updates,
+          this.view.activePhotoId
+        );
+
+        this.view.canUndo = loaded.data.canUndo;
+        this.view.activePhotoId = msg.winnerPhotoId;
+        loaded.data.lastActivePhotoId = msg.winnerPhotoId;
+        this.view.compareMode = false;
+        this.view.comparePhotoIds = [];
+        this.view.compareClusterId = null;
+        this.resetZoom();
+
+        this.broadcast({
+          type: 'photos_updated',
+          updates: updatedPhotos.map((p) => ({
+            photoId: p.id,
+            status: p.status,
+            rotation: p.rotation,
+          })),
+          counts: loaded.data.counts,
+          canUndo: loaded.data.canUndo,
+          flash: { photoId: msg.winnerPhotoId, status: 'keep' },
+        });
+        this.broadcast({ type: 'view_update', view: this.getViewState() });
+        await this.sessionStore.saveSessionState(loaded);
         break;
       }
     }

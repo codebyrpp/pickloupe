@@ -182,13 +182,24 @@ function buildApplicationMenu(): void {
   Menu.setApplicationMenu(menu);
 }
 
+function resolveClusterWorkerPath(): string {
+  if (app.isPackaged) {
+    return path.join(
+      __dirname.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'),
+      'cluster-worker.cjs'
+    );
+  }
+  return path.join(__dirname, 'cluster-worker.cjs');
+}
+
 async function startEmbeddedServer(): Promise<string> {
   const webDistDir = resolveWebDistDir();
   if (!fs.existsSync(path.join(webDistDir, 'index.html'))) {
     throw new Error(`Web assets not found at ${webDistDir}`);
   }
 
-  const server = await createServer({ webDistDir });
+  const clusterWorkerPath = resolveClusterWorkerPath();
+  const server = await createServer({ webDistDir, clusterWorkerPath });
   activeServer = server;
 
   let port = server.config.port;

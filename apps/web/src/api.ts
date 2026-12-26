@@ -1,5 +1,8 @@
 import type {
   ActiveViewState,
+  AppSettings,
+  ClusteringAddonInfo,
+  ClusteringSettings,
   ExportRequest,
   ExportResult,
   FsBrowseResult,
@@ -89,6 +92,34 @@ export async function executeExport(request: ExportRequest): Promise<ExportResul
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
+    })
+  );
+}
+
+export async function fetchClusteringAddon(): Promise<ClusteringAddonInfo> {
+  return readJsonOrThrow(await fetch('/api/clustering/addon'));
+}
+
+export async function installClusteringAddon(): Promise<ClusteringAddonInfo> {
+  return readJsonOrThrow(await fetch('/api/clustering/addon/install', { method: 'POST' }));
+}
+
+export async function removeClusteringAddon(): Promise<{ ok: boolean }> {
+  return readJsonOrThrow(await fetch('/api/clustering/addon', { method: 'DELETE' }));
+}
+
+export async function fetchSettings(): Promise<AppSettings> {
+  return readJsonOrThrow(await fetch('/api/settings'));
+}
+
+export async function updateSettings(patch: {
+  clustering?: Partial<ClusteringSettings>;
+}): Promise<AppSettings> {
+  return readJsonOrThrow(
+    await fetch('/api/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
     })
   );
 }

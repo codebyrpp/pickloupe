@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Award, Check, HelpCircle, X } from 'lucide-react';
+import { Award, Check, ChevronLeft, ChevronRight, HelpCircle, X } from 'lucide-react';
 import {
   computeFitSize,
   DEFAULT_TOGGLE_ZOOM,
@@ -8,22 +8,27 @@ import {
   panByPixels,
   zoomAtPoint,
   zoomStateToPixels,
+  type PhotoCluster,
   type PhotoItem,
   type TriageStatus,
   type ZoomState,
 } from '@pickloupe/shared';
+import { photoUrl } from '../../api';
 import { useProgressivePhoto } from '../../hooks/useProgressivePhoto';
 import { ZoomControls } from './ZoomControls';
 
 interface CompareStageProps {
   sessionId: string;
   photos: PhotoItem[];
+  cluster: PhotoCluster | null;
+  clusterPhotos: PhotoItem[];
   zoom: ZoomState;
   onZoomChange: (zoom: ZoomState, immediate?: boolean) => void;
   onResetZoom: () => void;
   onToggleZoom: () => void;
   onTriage: (photoId: string, status: TriageStatus) => void;
-  onKeepWinner: (winnerId: string) => void;
+  onKeepWinner: (winnerId: string, scope: 'visible' | 'cluster') => void;
+  onSelectCompareIds: (photoIds: string[]) => void;
   onRemovePhoto: (photoId: string) => void;
   onDone: () => void;
 }
@@ -351,15 +356,52 @@ function CompareTile({
 export function CompareStage({
   sessionId,
   photos,
+  cluster,
+  clusterPhotos,
   zoom,
   onZoomChange,
   onResetZoom,
   onToggleZoom,
   onTriage,
   onKeepWinner,
+  onSelectCompareIds,
   onRemovePhoto,
   onDone,
 }: CompareStageProps) {
+  const [rejectScope, setRejectScope] = useState<'visible' | 'cluster'>('cluster');
+  const hasOverflowCluster = Boolean(cluster && clusterPhotos.length > 4);
+  const visibleIdSet = new Set(photos.map((p) => p.id));
+
+  const pageSize = 4;
+  const totalPages = hasOverflowCluster ? Math.ceil(clusterPhotos.length / pageSize) : 1;
+  const firstVisibleClusterIdx = hasOverflowCluster
+    ? Math.max(0, clusterPhotos.findIndex((p) => visibleIdSet.has(p.id)))
+    : 0;
+  const currentPage = Math.floor(firstVisibleClusterIdx / pageSize);
+
+  const goToPage = (pageIdx: number) => {
+    const clamped = Math.max(0, Math.min(totalPages - 1, pageIdx));
+    const slice = clusterPhotos.slice(clamped * pageSize, clamped * pageSize + pageSize);
+    if (slice.length > 0) {
+      onSelectCompareIds(slice.map((p) => p.id));
+    }
+  };
+
+  const toggleClusterMember = (photoId: string) => {
+    const current = photos.map((p) => p.id);
+    if (visibleIdSet.has(photoId)) {
+      if (current.length <= 1) return;
+      onSelectCompareIds(current.filter((id) => id !== photoId));
+    } else if (current.length < 4) {
+      onSelectCompareIds([...current, photoId]);
+    } else {
+      onSelectCompareIds([...current.slice(0, 3), photoId]);
+    }
+  };
+
+  const effectiveScope: 'visible' | 'cluster' =
+    cluster && clusterPhotos.length > photos.length ? rejectScope : 'visible';
+
   const gridCols =
     photos.length <= 1
       ? 'grid-cols-1'
@@ -377,13 +419,45 @@ export function CompareStage({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold">
-            Comparing {photos.length} {photos.length === 1 ? 'photo' : 'photos'}
+            {cluster
+              ? `Comparing ${photos.length} of ${clusterPhotos.length} similar shots`
+              : `Comparing ${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}`}
           </h2>
           <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
             Scroll to zoom & drag to pan in sync across all photos. Shift-click thumbnails to add/remove (up to 4).
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {cluster && clusterPhotos.length > photos.length && (
+            <div
+              className="flex items-center gap-1 rounded-lg border p-0.5 text-[11px]"
+              style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-surface)' }}
+              title="Choose which photos are rejected when you click Keep winner"
+            >
+              <button
+                type="button"
+                onClick={() => setRejectScope('visible')}
+                className="rounded-md px-2 py-1 font-medium transition-colors"
+                style={{
+                  backgroundColor: effectiveScope === 'visible' ? 'var(--bg-elevated)' : 'transparent',
+                  color: effectiveScope === 'visible' ? 'var(--accent-warm)' : 'var(--ink-secondary)',
+                }}
+              >
+                Reject visible ({photos.length - 1})
+              </button>
+              <button
+                type="button"
+                onClick={() => setRejectScope('cluster')}
+                className="rounded-md px-2 py-1 font-medium transition-colors"
+                style={{
+                  backgroundColor: effectiveScope === 'cluster' ? 'var(--bg-elevated)' : 'transparent',
+                  color: effectiveScope === 'cluster' ? 'var(--accent-warm)' : 'var(--ink-secondary)',
+                }}
+              >
+                Reject group ({clusterPhotos.length - 1})
+              </button>
+            </div>
+          )}
           <ZoomControls
             zoom={zoom}
             onZoomChange={onZoomChange}
@@ -405,6 +479,84 @@ export function CompareStage({
         </div>
       </div>
 
+      {/* Cluster strip / pager when comparing a group with >4 photos */}
+      {hasOverflowCluster && (
+        <div
+          className="mb-3 flex items-center gap-2 rounded-xl border px-2.5 py-1.5"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          <button
+            type="button"
+            disabled={currentPage <= 0}
+            onClick={() => goToPage(currentPage - 1)}
+            className="shrink-0 rounded-lg p-1.5 transition-colors hover:bg-[var(--bg-elevated)] disabled:opacity-30"
+            aria-label="Previous 4 shots"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+
+          <div className="quiet-scroll flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
+            {clusterPhotos.map((cp) => {
+              const isVisible = visibleIdSet.has(cp.id);
+              const statusColor =
+                cp.status === 'keep'
+                  ? 'var(--keep)'
+                  : cp.status === 'maybe'
+                    ? 'var(--maybe)'
+                    : cp.status === 'reject'
+                      ? 'var(--reject)'
+                      : 'transparent';
+              return (
+                <button
+                  key={cp.id}
+                  type="button"
+                  onClick={() => toggleClusterMember(cp.id)}
+                  className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md border-2 transition-opacity"
+                  style={{
+                    borderColor: isVisible ? 'var(--accent-warm)' : 'transparent',
+                    opacity: isVisible ? 1 : cp.status === 'reject' ? 0.45 : 0.72,
+                    backgroundColor: 'var(--bg-canvas)',
+                  }}
+                  title={`${cp.filename}${isVisible ? ' (visible — click to hide)' : ' (click to swap in)'}`}
+                >
+                  <img
+                    src={photoUrl(sessionId, cp.id, 'thumb')}
+                    alt={cp.filename}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                    style={{ transform: `rotate(${cp.rotation}deg)` }}
+                  />
+                  {statusColor !== 'transparent' && (
+                    <span
+                      className="absolute inset-x-0 bottom-0 h-1"
+                      style={{ backgroundColor: statusColor }}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="tabular shrink-0 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+            {currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, clusterPhotos.length)} of{' '}
+            {clusterPhotos.length}
+          </span>
+
+          <button
+            type="button"
+            disabled={currentPage >= totalPages - 1}
+            onClick={() => goToPage(currentPage + 1)}
+            className="shrink-0 rounded-lg p-1.5 transition-colors hover:bg-[var(--bg-elevated)] disabled:opacity-30"
+            aria-label="Next 4 shots"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       <div className={`grid min-h-0 flex-1 gap-3 ${gridCols}`}>
         {photos.map((photo) => (
           <CompareTile
@@ -415,7 +567,7 @@ export function CompareStage({
             showKeepWinner={photos.length >= 2}
             onZoomChange={onZoomChange}
             onTriage={onTriage}
-            onKeepWinner={onKeepWinner}
+            onKeepWinner={(winnerId) => onKeepWinner(winnerId, effectiveScope)}
             onRemovePhoto={onRemovePhoto}
           />
         ))}

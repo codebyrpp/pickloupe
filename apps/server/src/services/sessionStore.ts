@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   computeCounts,
   normalizeRotation,
+  type ClusteringStatus,
   type PhotoItem,
   type RotationDegrees,
   type SessionData,
@@ -15,11 +16,38 @@ import { LocalFolderSource } from '../sources/localFolderSource.js';
 
 const MAX_UNDO_STACK = 200;
 
-interface UndoEntry {
+interface UndoPhotoChange {
+  photoId: string;
+  prevStatus: TriageStatus;
+  prevRotation: RotationDegrees;
+}
+
+interface LegacyUndoEntry {
   photoId: string;
   prevStatus: TriageStatus;
   prevRotation: RotationDegrees;
   prevActivePhotoId: string | null;
+}
+
+interface CompoundUndoEntry {
+  changes: UndoPhotoChange[];
+  prevActivePhotoId: string | null;
+}
+
+type UndoEntry = LegacyUndoEntry | CompoundUndoEntry;
+
+function isCompoundUndoEntry(entry: UndoEntry): entry is CompoundUndoEntry {
+  return 'changes' in entry && Array.isArray(entry.changes);
+}
+
+export function createInitialClusteringStatus(total = 0): ClusteringStatus {
+  return {
+    addonState: 'not_installed',
+    phase: 'idle',
+    completed: 0,
+    total,
+    sensitivity: 'strict',
+  };
 }
 
 interface PersistedSession {
@@ -102,6 +130,10 @@ export class SessionStore {
     return this.writeQueue;
   }
 
+  async flushWrites(): Promise<void> {
+    await this.writeQueue;
+  }
+
   async listSessions(): Promise<SessionSummary[]> {
     const entries = (await readJson<IndexEntry[]>(this.indexPath)) ?? [];
     const results: SessionSummary[] = await Promise.all(
@@ -170,6 +202,8 @@ export class SessionStore {
       subfolders: scanned.subfolders,
       photos,
       burstGroups: scanned.burstGroups,
+      clusters: [],
+      clustering: createInitialClusteringStatus(photos.length),
       counts,
       canUndo: persisted.undoStack.length > 0,
     };
@@ -250,23 +284,84 @@ export class SessionStore {
     return photo;
   }
 
-  popUndo(loaded: LoadedSession): { photo: PhotoItem; restoreActivePhotoId: string | null } | null {
+  recordBatchTriage(
+    loaded: LoadedSession,
+    updates: Array<{ photoId: string; status: TriageStatus }>,
+    prevActivePhotoId: string | null
+  ): PhotoItem[] {
+    const byId = new Map(loaded.data.photos.map((p) => [p.id, p]));
+    const seen = new Set<string>();
+    const changes: UndoPhotoChange[] = [];
+    const updatedPhotos: PhotoItem[] = [];
+
+    for (const update of updates) {
+      if (seen.has(update.photoId)) continue;
+      seen.add(update.photoId);
+      const photo = byId.get(update.photoId);
+      if (!photo) continue;
+
+      if (photo.status !== update.status) {
+        changes.push({
+          photoId: photo.id,
+          prevStatus: photo.status,
+          prevRotation: photo.rotation,
+        });
+      }
+
+      photo.status = update.status;
+      loaded.persisted.decisions[photo.id] = update.status;
+      updatedPhotos.push(photo);
+    }
+
+    if (changes.length > 0) {
+      loaded.persisted.undoStack.push({
+        changes,
+        prevActivePhotoId,
+      });
+      if (loaded.persisted.undoStack.length > MAX_UNDO_STACK) {
+        loaded.persisted.undoStack.shift();
+      }
+    }
+
+    loaded.data.counts = computeCounts(loaded.data.photos);
+    loaded.data.canUndo = loaded.persisted.undoStack.length > 0;
+    return updatedPhotos;
+  }
+
+  popUndo(
+    loaded: LoadedSession
+  ): { photos: PhotoItem[]; restoreActivePhotoId: string | null } | null {
     const entry = loaded.persisted.undoStack.pop();
     if (!entry) return null;
 
-    const photo = loaded.data.photos.find((p) => p.id === entry.photoId);
-    if (!photo) {
-      loaded.data.canUndo = loaded.persisted.undoStack.length > 0;
-      return null;
+    const changes: UndoPhotoChange[] = isCompoundUndoEntry(entry)
+      ? entry.changes
+      : [
+          {
+            photoId: entry.photoId,
+            prevStatus: entry.prevStatus,
+            prevRotation: entry.prevRotation,
+          },
+        ];
+
+    const byId = new Map(loaded.data.photos.map((p) => [p.id, p]));
+    const restored: PhotoItem[] = [];
+
+    for (const change of changes) {
+      const photo = byId.get(change.photoId);
+      if (!photo) continue;
+      photo.status = change.prevStatus;
+      photo.rotation = normalizeRotation(change.prevRotation);
+      loaded.persisted.decisions[photo.id] = change.prevStatus;
+      loaded.persisted.rotations[photo.id] = photo.rotation;
+      restored.push(photo);
     }
 
-    photo.status = entry.prevStatus;
-    photo.rotation = entry.prevRotation;
-    loaded.persisted.decisions[photo.id] = entry.prevStatus;
-    loaded.persisted.rotations[photo.id] = entry.prevRotation;
     loaded.data.counts = computeCounts(loaded.data.photos);
     loaded.data.canUndo = loaded.persisted.undoStack.length > 0;
-    return { photo, restoreActivePhotoId: entry.prevActivePhotoId };
+
+    if (restored.length === 0) return null;
+    return { photos: restored, restoreActivePhotoId: entry.prevActivePhotoId };
   }
 
   private async savePersisted(persisted: PersistedSession): Promise<void> {

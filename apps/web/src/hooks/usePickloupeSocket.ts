@@ -4,6 +4,7 @@ import {
   isZoomed,
   normalizeZoomState,
   type ActiveViewState,
+  type ClusteringStatus,
   type SessionData,
   type TriageStatus,
   type WsClientMessage,
@@ -34,6 +35,8 @@ const DEFAULT_VIEW: ActiveViewState = {
   zoom: { ...DEFAULT_ZOOM },
   compareMode: false,
   comparePhotoIds: [],
+  compareClusterId: null,
+  clusterStackMode: false,
   phoneConnected: false,
   targetCount: null,
   canUndo: false,
@@ -43,6 +46,7 @@ export function usePickloupeSocket({ role, token, enabled = true }: UsePickloupe
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting');
   const [session, setSession] = useState<SessionData | null>(null);
   const [view, setView] = useState<ActiveViewState>(DEFAULT_VIEW);
+  const [clusteringStatus, setClusteringStatus] = useState<ClusteringStatus | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
   const [triageFlash, setTriageFlash] = useState<TriageFlash | null>(null);
 
@@ -116,6 +120,7 @@ export function usePickloupeSocket({ role, token, enabled = true }: UsePickloupe
             case 'state_sync':
               setView(msg.view);
               setSession(msg.session);
+              setClusteringStatus(msg.session?.clustering ?? null);
               break;
             case 'view_update':
               setView(msg.view);
@@ -153,6 +158,48 @@ export function usePickloupeSocket({ role, token, enabled = true }: UsePickloupe
                   seq: flashSeqRef.current,
                 });
               }
+              break;
+            case 'photos_updated': {
+              const updateMap = new Map(msg.updates.map((u) => [u.photoId, u]));
+              setSession((prev) => {
+                if (!prev) return prev;
+                const photos = prev.photos.map((p) => {
+                  const u = updateMap.get(p.id);
+                  return u ? { ...p, status: u.status, rotation: u.rotation } : p;
+                });
+                return {
+                  ...prev,
+                  photos,
+                  counts: msg.counts,
+                  canUndo: msg.canUndo,
+                };
+              });
+              setView((prev) => ({ ...prev, canUndo: msg.canUndo }));
+              if (msg.flash) {
+                flashSeqRef.current += 1;
+                setTriageFlash({
+                  photoId: msg.flash.photoId,
+                  status: msg.flash.status,
+                  seq: flashSeqRef.current,
+                });
+              }
+              break;
+            }
+            case 'clustering_status':
+              setClusteringStatus(msg.status);
+              setSession((prev) => (prev ? { ...prev, clustering: msg.status } : prev));
+              break;
+            case 'clusters_updated':
+              setClusteringStatus(msg.status);
+              setSession((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      clusters: msg.clusters,
+                      clustering: msg.status,
+                    }
+                  : prev
+              );
               break;
             case 'phone_status':
               setView((prev) => ({ ...prev, phoneConnected: msg.connected }));
@@ -227,6 +274,7 @@ export function usePickloupeSocket({ role, token, enabled = true }: UsePickloupe
     connectionState,
     session,
     view,
+    clusteringStatus,
     lastError,
     triageFlash,
     send,

@@ -1,23 +1,41 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   Columns2,
   Download,
+  Layers,
   Moon,
+  Pause,
+  Play,
+  Settings,
   Smartphone,
   Sun,
   Target,
+  Trash2,
 } from 'lucide-react';
-import type { ActiveViewState, FilterMode, SessionData } from '@pickloupe/shared';
+import {
+  CLUSTER_SENSITIVITY_THRESHOLDS,
+  type ActiveViewState,
+  type ClusteringRunMode,
+  type ClusterSensitivity,
+  type FilterMode,
+  type SessionData,
+} from '@pickloupe/shared';
+import { installClusteringAddon, removeClusteringAddon } from '../../api';
 
 interface TopBarProps {
   session: SessionData;
   view: ActiveViewState;
   theme: 'dark' | 'light';
+  clusteringRunMode: ClusteringRunMode;
   onBack: () => void;
   onFilterChange: (filter: FilterMode, subfolder: string | null) => void;
   onSetTarget: (target: number | null) => void;
   onToggleCompare: () => void;
+  onSetClusterSensitivity: (sensitivity: ClusterSensitivity) => void;
+  onSetClusterStackMode: (enabled: boolean) => void;
+  onControlClustering: (action: 'start' | 'pause' | 'resume') => void;
+  onOpenSettings: () => void;
   onOpenPairing: () => void;
   onOpenExport: () => void;
   onToggleTheme: () => void;
@@ -35,16 +53,95 @@ export function TopBar({
   session,
   view,
   theme,
+  clusteringRunMode,
   onBack,
   onFilterChange,
   onSetTarget,
   onToggleCompare,
+  onSetClusterSensitivity,
+  onSetClusterStackMode,
+  onControlClustering,
+  onOpenSettings,
   onOpenPairing,
   onOpenExport,
   onToggleTheme,
 }: TopBarProps) {
   const [editingTarget, setEditingTarget] = useState(false);
   const [targetDraft, setTargetDraft] = useState('');
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const [addonBusy, setAddonBusy] = useState(false);
+  const [addonError, setAddonError] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const groupsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!groupsOpen) {
+      setConfirmRemove(false);
+      return;
+    }
+    const onPointerDown = (e: MouseEvent) => {
+      if (groupsRef.current && !groupsRef.current.contains(e.target as Node)) {
+        setGroupsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [groupsOpen]);
+
+  const clustering = session.clustering;
+  const groupCount = session.clusters.length;
+  const isDownloading = clustering.addonState === 'downloading' || addonBusy;
+  const isAddonReady = clustering.addonState === 'ready';
+  const downloadPct = Math.round((clustering.downloadProgress ?? 0) * 100);
+  const indexPct =
+    clustering.total > 0 ? Math.min(100, Math.round((clustering.completed / clustering.total) * 100)) : 0;
+
+  const groupsLabel = (() => {
+    if (isDownloading) return `Downloading ${downloadPct}%`;
+    if (!isAddonReady) return 'Groups';
+    if (clustering.phase === 'indexing' || clustering.phase === 'clustering') {
+      return `Grouping ${clustering.completed}/${clustering.total}`;
+    }
+    if (clustering.phase === 'paused') {
+      return `Paused (${clustering.completed}/${clustering.total})`;
+    }
+    if (clustering.phase === 'ready') {
+      return `${groupCount} ${groupCount === 1 ? 'group' : 'groups'}`;
+    }
+    if (clustering.phase === 'idle') {
+      return 'Group shots';
+    }
+    return 'Groups';
+  })();
+
+  const handleInstallAddon = async () => {
+    setAddonBusy(true);
+    setAddonError(null);
+    try {
+      await installClusteringAddon();
+    } catch (err) {
+      setAddonError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAddonBusy(false);
+    }
+  };
+
+  const handleRemoveAddon = async () => {
+    if (!confirmRemove) {
+      setConfirmRemove(true);
+      return;
+    }
+    setAddonBusy(true);
+    setAddonError(null);
+    try {
+      await removeClusteringAddon();
+      setConfirmRemove(false);
+    } catch (err) {
+      setAddonError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAddonBusy(false);
+    }
+  };
 
   const countFor = (key: FilterMode): number => {
     if (key === 'all') return session.counts.total;
@@ -177,6 +274,263 @@ export function TopBar({
 
         {/* Right: Actions */}
         <div className="flex shrink-0 items-center gap-1.5">
+          {/* Smart Grouping popover */}
+          <div className="relative" ref={groupsRef}>
+            <button
+              type="button"
+              onClick={() => setGroupsOpen((v) => !v)}
+              className="tabular flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--bg-elevated)]"
+              style={{
+                borderColor:
+                  view.clusterStackMode || (isAddonReady && clustering.phase === 'indexing')
+                    ? 'var(--accent-warm)'
+                    : 'var(--border-subtle)',
+                backgroundColor: view.clusterStackMode ? 'var(--accent-warm-soft)' : 'transparent',
+                color:
+                  view.clusterStackMode || (isAddonReady && clustering.phase === 'indexing')
+                    ? 'var(--accent-warm)'
+                    : 'var(--ink-primary)',
+              }}
+              title="Smart visual grouping (DINOv2)"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{groupsLabel}</span>
+            </button>
+
+            {groupsOpen && (
+              <div
+                className="absolute right-0 top-full z-40 mt-2 w-72 rounded-xl border p-3.5 shadow-2xl"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-semibold">Smart Grouping</span>
+                  <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                    Local DINOv2
+                  </span>
+                </div>
+
+                {isDownloading ? (
+                  <div className="space-y-2">
+                    <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
+                      Downloading optional grouping add-on… {downloadPct}%
+                    </p>
+                    <div
+                      className="h-1.5 w-full overflow-hidden rounded-full"
+                      style={{ backgroundColor: 'var(--bg-canvas)' }}
+                    >
+                      <div
+                        className="h-full transition-all"
+                        style={{
+                          width: `${Math.max(4, downloadPct)}%`,
+                          backgroundColor: 'var(--accent-warm)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                ) : !isAddonReady ? (
+                  <div className="space-y-2.5">
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                      Group visually similar retakes locally on your machine using DINOv2 — works even without EXIF timestamps.
+                    </p>
+                    {(addonError || clustering.error) && (
+                      <p className="rounded-lg px-2 py-1.5 text-[11px]" style={{ backgroundColor: 'var(--reject-bg)', color: 'var(--reject)' }}>
+                        {addonError ?? clustering.error}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleInstallAddon()}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-opacity hover:opacity-90"
+                      style={{
+                        backgroundColor: 'var(--accent-warm)',
+                        color: 'var(--accent-ink)',
+                      }}
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download Smart Grouping (~53 MB)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGroupsOpen(false);
+                        onOpenSettings();
+                      }}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-medium hover:bg-[var(--bg-elevated)]"
+                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--ink-secondary)' }}
+                    >
+                      <Settings className="h-3 w-3" />
+                      Settings
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {/* Status & progress */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="tabular" style={{ color: 'var(--ink-secondary)' }}>
+                          {clustering.phase === 'ready'
+                            ? `${groupCount} similar ${groupCount === 1 ? 'group' : 'groups'} found`
+                            : clustering.phase === 'clustering'
+                              ? 'Finalizing groups…'
+                              : clustering.phase === 'paused'
+                                ? `Paused (${clustering.completed}/${clustering.total})`
+                                : clustering.phase === 'error'
+                                  ? 'Grouping error'
+                                  : clustering.phase === 'idle'
+                                    ? clusteringRunMode === 'manual'
+                                      ? 'Ready (on request)'
+                                      : 'Waiting to start'
+                                    : `Indexing ${clustering.completed}/${clustering.total}`}
+                        </span>
+                        {(clustering.phase === 'indexing' || clustering.phase === 'paused') && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onControlClustering(clustering.phase === 'paused' ? 'resume' : 'pause')
+                            }
+                            className="flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium hover:bg-[var(--bg-elevated)]"
+                            style={{ borderColor: 'var(--border-subtle)' }}
+                          >
+                            {clustering.phase === 'paused' ? (
+                              <>
+                                <Play className="h-3 w-3" /> Resume
+                              </>
+                            ) : (
+                              <>
+                                <Pause className="h-3 w-3" /> Pause
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                      {clustering.phase === 'idle' && (
+                        <button
+                          type="button"
+                          onClick={() => onControlClustering('start')}
+                          className="flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-opacity hover:opacity-90"
+                          style={{
+                            backgroundColor: 'var(--accent-warm)',
+                            color: 'var(--accent-ink)',
+                          }}
+                        >
+                          <Play className="h-3.5 w-3.5" />
+                          Run grouping now
+                        </button>
+                      )}
+                      {clustering.phase === 'error' && (
+                        <button
+                          type="button"
+                          onClick={() => onControlClustering('start')}
+                          className="flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-[var(--bg-elevated)]"
+                          style={{ borderColor: 'var(--border-strong)', color: 'var(--ink-primary)' }}
+                        >
+                          <Play className="h-3.5 w-3.5" />
+                          Retry grouping
+                        </button>
+                      )}
+                      {(clustering.phase === 'indexing' ||
+                        clustering.phase === 'paused' ||
+                        clustering.phase === 'clustering') && (
+                        <div
+                          className="h-1.5 w-full overflow-hidden rounded-full"
+                          style={{ backgroundColor: 'var(--bg-canvas)' }}
+                        >
+                          <div
+                            className="h-full transition-all"
+                            style={{
+                              width: `${Math.max(3, indexPct)}%`,
+                              backgroundColor: 'var(--accent-warm)',
+                            }}
+                          />
+                        </div>
+                      )}
+                      {clustering.phase === 'error' && clustering.error && (
+                        <p className="rounded-lg px-2 py-1 text-[11px]" style={{ backgroundColor: 'var(--reject-bg)', color: 'var(--reject)' }}>
+                          {clustering.error}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Sensitivity presets */}
+                    <div className="space-y-1">
+                      <span className="text-[11px] font-medium" style={{ color: 'var(--ink-muted)' }}>
+                        Grouping sensitivity
+                      </span>
+                      <div
+                        className="grid grid-cols-3 gap-1 rounded-lg p-1"
+                        style={{ backgroundColor: 'var(--bg-canvas)' }}
+                      >
+                        {(['strict', 'balanced', 'loose'] as ClusterSensitivity[]).map((preset) => {
+                          const active = clustering.sensitivity === preset;
+                          return (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => onSetClusterSensitivity(preset)}
+                              className="rounded-md px-2 py-1 text-center text-[11px] font-medium capitalize transition-colors"
+                              style={{
+                                backgroundColor: active ? 'var(--bg-elevated)' : 'transparent',
+                                color: active ? 'var(--accent-warm)' : 'var(--ink-secondary)',
+                              }}
+                              title={`Cosine threshold ${CLUSTER_SENSITIVITY_THRESHOLDS[preset]}`}
+                            >
+                              {preset}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Collapse stacks toggle */}
+                    <label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+                      <span style={{ color: 'var(--ink-secondary)' }}>Collapse stacks in filmstrip</span>
+                      <input
+                        type="checkbox"
+                        checked={view.clusterStackMode}
+                        onChange={(e) => onSetClusterStackMode(e.target.checked)}
+                        className="h-3.5 w-3.5 accent-[var(--accent-warm)]"
+                      />
+                    </label>
+
+                    {/* Footer actions */}
+                    <div
+                      className="flex items-center justify-between border-t pt-2"
+                      style={{ borderColor: 'var(--border-subtle)' }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void handleRemoveAddon()}
+                        className="flex items-center gap-1 text-[11px] transition-colors hover:opacity-90"
+                        style={{
+                          color: confirmRemove ? 'var(--reject)' : 'var(--ink-muted)',
+                        }}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        {confirmRemove ? 'Click again to remove' : 'Remove add-on'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGroupsOpen(false);
+                          onOpenSettings();
+                        }}
+                        className="flex items-center gap-1 text-[11px] transition-colors hover:opacity-90"
+                        style={{ color: 'var(--ink-secondary)' }}
+                      >
+                        <Settings className="h-3 w-3" />
+                        Settings
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={onToggleCompare}
@@ -209,6 +563,19 @@ export function TopBar({
             <span className="hidden md:inline">
               {view.phoneConnected ? 'Phone paired' : 'Pair phone'}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="rounded-lg border p-1.5 transition-colors hover:bg-[var(--bg-elevated)]"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--ink-secondary)',
+            }}
+            title="Settings"
+          >
+            <Settings className="h-3.5 w-3.5" />
           </button>
 
           <button

@@ -1,15 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  DEFAULT_APP_SETTINGS,
   getFilteredPhotos,
   isZoomed,
   MAX_ZOOM,
   MIN_ZOOM,
   stepZoom,
+  type AppSettings,
+  type ClusteringSettings,
   type PhotoItem,
   type SessionSummary,
   type TriageStatus,
 } from '@pickloupe/shared';
-import { closeActiveSession, deleteSession, fetchSessions, openFolderSession } from './api';
+import {
+  closeActiveSession,
+  deleteSession,
+  fetchSessions,
+  fetchSettings,
+  openFolderSession,
+  updateSettings,
+} from './api';
 import { getDesktopBridge } from './desktopBridge';
 import { CompareStage } from './components/desktop/CompareStage';
 import { ExportModal } from './components/desktop/ExportModal';
@@ -17,6 +27,7 @@ import { Filmstrip } from './components/desktop/Filmstrip';
 import { LauncherView } from './components/desktop/LauncherView';
 import { PairingModal } from './components/desktop/PairingModal';
 import { PhotoStage } from './components/desktop/PhotoStage';
+import { SettingsModal } from './components/desktop/SettingsModal';
 import { TopBar } from './components/desktop/TopBar';
 import { PhoneRemote } from './components/remote/PhoneRemote';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
@@ -24,7 +35,16 @@ import { usePickloupeSocket } from './hooks/usePickloupeSocket';
 import { useThrottledZoom } from './hooks/useThrottledZoom';
 
 function DesktopApp() {
-  const { session, view, triageFlash, send, updateLocalZoom, setSession, setView } = usePickloupeSocket({
+  const {
+    session,
+    view,
+    clusteringStatus,
+    triageFlash,
+    send,
+    updateLocalZoom,
+    setSession,
+    setView,
+  } = usePickloupeSocket({
     role: 'desktop',
   });
   const { setZoom, resetZoom, toggleZoom } = useThrottledZoom({
@@ -43,11 +63,29 @@ function DesktopApp() {
   });
 
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
   const [showInfo, setShowInfo] = useState(true);
   const [pairingOpen, setPairingOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    fetchSettings()
+      .then((loaded) => setSettings(loaded))
+      .catch(() => {
+        // Keep defaults on transient load error
+      });
+  }, []);
+
+  const handleUpdateSettings = useCallback(
+    async (patch: { clustering?: Partial<ClusteringSettings> }) => {
+      const next = await updateSettings(patch);
+      setSettings(next);
+    },
+    []
+  );
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -135,10 +173,28 @@ function DesktopApp() {
     return items;
   }, [activeIndex, filteredPhotos]);
 
-  const activeBurstGroup = useMemo(() => {
-    if (!session || !activePhoto?.burstGroupId) return null;
-    return session.burstGroups.find((g) => g.id === activePhoto.burstGroupId) ?? null;
+  const activeCluster = useMemo(() => {
+    if (!session || !activePhoto) return null;
+    return session.clusters.find((c) => c.photoIds.includes(activePhoto.id)) ?? null;
   }, [session, activePhoto]);
+
+  const activeBurstGroup = useMemo(() => {
+    if (!session || activeCluster || !activePhoto?.burstGroupId) return null;
+    return session.burstGroups.find((g) => g.id === activePhoto.burstGroupId) ?? null;
+  }, [session, activeCluster, activePhoto]);
+
+  const comparingCluster = useMemo(() => {
+    if (!session || !view.compareClusterId) return null;
+    return session.clusters.find((c) => c.id === view.compareClusterId) ?? null;
+  }, [session, view.compareClusterId]);
+
+  const comparingClusterPhotos = useMemo(() => {
+    if (!session || !comparingCluster) return [];
+    const byId = new Map(session.photos.map((p) => [p.id, p]));
+    return comparingCluster.photoIds
+      .map((id) => byId.get(id))
+      .filter((p): p is PhotoItem => Boolean(p));
+  }, [session, comparingCluster]);
 
   const comparePhotos = useMemo(() => {
     if (!session) return [];
@@ -169,6 +225,10 @@ function DesktopApp() {
       send({ type: 'set_compare', enabled: false });
       return;
     }
+    if (activeCluster) {
+      send({ type: 'compare_cluster', clusterId: activeCluster.id });
+      return;
+    }
     if (activeBurstGroup) {
       send({ type: 'compare_burst', burstGroupId: activeBurstGroup.id });
       return;
@@ -186,7 +246,16 @@ function DesktopApp() {
       ids.unshift(filteredPhotos[activeIndex - 1].id);
     }
     send({ type: 'set_compare', enabled: true, photoIds: ids });
-  }, [view.compareMode, view.comparePhotoIds, activeBurstGroup, activePhoto, activeIndex, filteredPhotos, send]);
+  }, [
+    view.compareMode,
+    view.comparePhotoIds,
+    activeCluster,
+    activeBurstGroup,
+    activePhoto,
+    activeIndex,
+    filteredPhotos,
+    send,
+  ]);
 
   const handleTriageActive = useCallback(
     (status: TriageStatus) => {
@@ -197,23 +266,19 @@ function DesktopApp() {
   );
 
   const handleKeepWinner = useCallback(
-    (winnerId: string) => {
-      for (const p of comparePhotos) {
-        send({
-          type: 'triage',
-          photoId: p.id,
-          status: p.id === winnerId ? 'keep' : 'reject',
-          advance: false,
-        });
-      }
-      send({ type: 'navigate', photoId: winnerId });
-      send({ type: 'set_compare', enabled: false });
+    (winnerId: string, scope: 'visible' | 'cluster') => {
+      send({
+        type: 'keep_cluster_winner',
+        clusterId: comparingCluster?.id,
+        winnerPhotoId: winnerId,
+        scope,
+      });
     },
-    [comparePhotos, send]
+    [comparingCluster, send]
   );
 
   useKeyboardShortcuts({
-    enabled: Boolean(session) && !pairingOpen && !exportOpen,
+    enabled: Boolean(session) && !pairingOpen && !exportOpen && !settingsOpen,
     onNext: () => send({ type: 'navigate', direction: 'next' }),
     onPrev: () => send({ type: 'navigate', direction: 'prev' }),
     onKeep: () => handleTriageActive('keep'),
@@ -239,7 +304,8 @@ function DesktopApp() {
     onRotate: () => activePhoto && send({ type: 'rotate', photoId: activePhoto.id, delta: 90 }),
     onExport: () => setExportOpen(true),
     onEscape: () => {
-      if (exportOpen) setExportOpen(false);
+      if (settingsOpen) setSettingsOpen(false);
+      else if (exportOpen) setExportOpen(false);
       else if (pairingOpen) setPairingOpen(false);
       else if (isZoomed(view.zoom)) resetZoom();
       else if (view.compareMode) send({ type: 'set_compare', enabled: false });
@@ -248,15 +314,27 @@ function DesktopApp() {
 
   if (!session) {
     return (
-      <LauncherView
-        sessions={sessions}
-        opening={opening}
-        error={openError}
-        theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-        onOpenFolder={(dir) => void handleOpenFolder(dir)}
-        onDeleteSession={(id) => void handleDeleteSession(id)}
-      />
+      <>
+        <LauncherView
+          sessions={sessions}
+          opening={opening}
+          error={openError}
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenFolder={(dir) => void handleOpenFolder(dir)}
+          onDeleteSession={(id) => void handleDeleteSession(id)}
+        />
+        <SettingsModal
+          open={settingsOpen}
+          settings={settings}
+          clusteringStatus={clusteringStatus}
+          theme={theme}
+          onUpdateSettings={handleUpdateSettings}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onClose={() => setSettingsOpen(false)}
+        />
+      </>
     );
   }
 
@@ -266,10 +344,17 @@ function DesktopApp() {
         session={session}
         view={view}
         theme={theme}
+        clusteringRunMode={settings.clustering.runMode}
         onBack={() => void handleBackToLauncher()}
         onFilterChange={(filter, subfolder) => send({ type: 'set_filter', filter, subfolder })}
         onSetTarget={(targetCount) => send({ type: 'set_target_count', targetCount })}
         onToggleCompare={handleToggleCompareMode}
+        onSetClusterSensitivity={(sensitivity) =>
+          send({ type: 'set_cluster_sensitivity', sensitivity })
+        }
+        onSetClusterStackMode={(enabled) => send({ type: 'set_cluster_stack_mode', enabled })}
+        onControlClustering={(action) => send({ type: 'control_clustering', action })}
+        onOpenSettings={() => setSettingsOpen(true)}
         onOpenPairing={() => setPairingOpen(true)}
         onOpenExport={() => setExportOpen(true)}
         onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
@@ -279,12 +364,15 @@ function DesktopApp() {
         <CompareStage
           sessionId={session.id}
           photos={comparePhotos}
+          cluster={comparingCluster}
+          clusterPhotos={comparingClusterPhotos}
           zoom={view.zoom}
           onZoomChange={setZoom}
           onResetZoom={resetZoom}
           onToggleZoom={toggleZoom}
           onTriage={(photoId, status) => send({ type: 'triage', photoId, status, advance: false })}
           onKeepWinner={handleKeepWinner}
+          onSelectCompareIds={(photoIds) => send({ type: 'set_compare', enabled: true, photoIds })}
           onRemovePhoto={(photoId) => {
             const next = view.comparePhotoIds.filter((id) => id !== photoId);
             send({ type: 'set_compare', enabled: next.length > 0, photoIds: next });
@@ -301,6 +389,7 @@ function DesktopApp() {
           zoom={view.zoom}
           canUndo={view.canUndo}
           showInfo={showInfo}
+          cluster={activeCluster}
           burstGroup={activeBurstGroup}
           isPinnedInCompare={Boolean(activePhoto && view.comparePhotoIds.includes(activePhoto.id))}
           triageFlash={triageFlash}
@@ -314,6 +403,7 @@ function DesktopApp() {
           onToggleZoom={toggleZoom}
           onToggleInfo={() => setShowInfo((v) => !v)}
           onTogglePinCompare={() => activePhoto && toggleComparePhoto(activePhoto.id)}
+          onCompareCluster={(clusterId) => send({ type: 'compare_cluster', clusterId })}
           onCompareBurst={(burstGroupId) => send({ type: 'compare_burst', burstGroupId })}
           onClearFilter={() => send({ type: 'set_filter', filter: 'all', subfolder: null })}
         />
@@ -322,10 +412,13 @@ function DesktopApp() {
       <Filmstrip
         sessionId={session.id}
         photos={filteredPhotos}
+        clusters={session.clusters}
+        clusterStackMode={view.clusterStackMode}
         activePhotoId={view.activePhotoId}
         comparePhotoIds={view.comparePhotoIds}
         onSelect={(photoId) => send({ type: 'navigate', photoId })}
         onToggleComparePhoto={toggleComparePhoto}
+        onCompareCluster={(clusterId) => send({ type: 'compare_cluster', clusterId })}
       />
 
       <PairingModal
@@ -338,6 +431,16 @@ function DesktopApp() {
         open={exportOpen}
         session={session}
         onClose={() => setExportOpen(false)}
+      />
+
+      <SettingsModal
+        open={settingsOpen}
+        settings={settings}
+        clusteringStatus={clusteringStatus ?? session.clustering}
+        theme={theme}
+        onUpdateSettings={handleUpdateSettings}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        onClose={() => setSettingsOpen(false)}
       />
     </div>
   );
