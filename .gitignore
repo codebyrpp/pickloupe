@@ -9,3 +9,5 @@ coverage/
 apps/desktop/build/
 apps/desktop/stage/
 apps/desktop/release/
+playwright-report/
+test-results/

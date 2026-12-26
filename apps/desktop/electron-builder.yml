@@ -10,13 +10,7 @@ extraResources:
 asar: true
 asarUnpack:
   - dist/cluster-worker.cjs
-  - node_modules/sharp/**
-  - node_modules/@img/**
-  - node_modules/detect-libc/**
-  - node_modules/semver/**
-  - node_modules/color/**
-  - node_modules/color-*/**
-  - node_modules/libheif-js/**
+  - node_modules/**
 npmRebuild: false
 win:
   icon: build/icon.ico

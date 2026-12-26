@@ -8,14 +8,19 @@
     "build": "pnpm --filter @pickloupe/shared build && pnpm --filter @pickloupe/server build && pnpm --filter @pickloupe/web build && pnpm --filter @pickloupe/desktop build",
     "start": "pnpm --filter @pickloupe/server start -- --open",
     "test": "pnpm --filter @pickloupe/shared build && pnpm --filter @pickloupe/server test",
+    "test:e2e": "playwright test",
     "typecheck": "pnpm --filter @pickloupe/shared build && pnpm --filter @pickloupe/server build && pnpm --filter @pickloupe/server typecheck && pnpm --filter @pickloupe/web typecheck && pnpm --filter @pickloupe/desktop typecheck",
     "desktop:start": "pnpm build && pnpm --filter @pickloupe/desktop start",
-    "desktop:pack": "pnpm build && pnpm --filter @pickloupe/desktop pack",
+    "desktop:pack": "pnpm build && pnpm --filter @pickloupe/desktop run pack",
+    "desktop:verify-pack": "node scripts/verify-desktop-pack.mjs",
     "desktop:dist": "pnpm build && pnpm --filter @pickloupe/desktop dist",
     "addon:build": "node scripts/build-clustering-addon.mjs --build",
     "addon:dev-install": "node scripts/build-clustering-addon.mjs --dev-install"
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }
