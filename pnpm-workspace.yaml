@@ -6,11 +6,13 @@ allowBuilds:
   electron: true
   esbuild: true
   sharp: true
+  workerd: true
 
 onlyBuiltDependencies:
   - electron
   - esbuild
   - sharp
+  - workerd
 
 overrides:
   tsx: 4.19.4

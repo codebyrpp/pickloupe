@@ -1,0 +1,15 @@
+name = "pickloupe-signaling"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[[durable_objects.bindings]]
+name = "SIGNALING_ROOMS"
+class_name = "SignalingRoom"
+
+# SQLite-backed Durable Objects are required on the Cloudflare Workers Free Tier.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SignalingRoom"]
+
+[vars]
+ALLOWED_ORIGINS = "https://pickloupe.pavanpitiwaduge.com,http://localhost:5174,http://127.0.0.1:5174,http://localhost:4174,http://127.0.0.1:4174"
