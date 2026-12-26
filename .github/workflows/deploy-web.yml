@@ -1,0 +1,94 @@
+name: Deploy Web PWA & Signaling
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/**'
+      - 'apps/web/**'
+      - 'apps/signaling/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+    inputs:
+      deploy_signaling:
+        description: 'Deploy Cloudflare signaling Worker & Durable Object'
+        required: false
+        type: boolean
+        default: true
+      deploy_pwa:
+        description: 'Build and deploy Web PWA to Cloudflare Pages'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Cloudflare credentials
+        id: creds
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCOUNT" ]; then
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error::Missing required GitHub secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID."
+              exit 1
+            fi
+            echo "::notice::Skipping Cloudflare deploy because CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID secret is not configured."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.creds.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        if: steps.creds.outputs.configured == 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        if: steps.creds.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.creds.outputs.configured == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Deploy Signaling Worker & Durable Object
+        if: steps.creds.outputs.configured == 'true' && (github.event_name != 'workflow_dispatch' || inputs.deploy_signaling)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @pickloupe/signaling deploy
+
+      - name: Build Web PWA
+        if: steps.creds.outputs.configured == 'true' && (github.event_name != 'workflow_dispatch' || inputs.deploy_pwa)
+        env:
+          VITE_SIGNALING_URL: ${{ vars.VITE_SIGNALING_URL }}
+        run: |
+          pnpm build:web-pwa
+          test -f apps/web/dist-pwa/sw.js
+          test -f apps/web/dist-pwa/_redirects
+
+      - name: Deploy Web PWA to Cloudflare Pages
+        if: steps.creds.outputs.configured == 'true' && (github.event_name != 'workflow_dispatch' || inputs.deploy_pwa)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT || 'pickloupe' }}
+        run: pnpm --filter @pickloupe/signaling exec wrangler pages deploy ../../apps/web/dist-pwa --project-name "${CF_PAGES_PROJECT:-pickloupe}" --branch main
