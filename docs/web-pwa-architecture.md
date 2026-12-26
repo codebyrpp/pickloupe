@@ -75,6 +75,21 @@ apps/
 
 Production Web PWA domain: **`https://pickloupe.pavanpitiwaduge.com`**
 
+### Automated Deployment (`.github/workflows/deploy-web.yml`)
+
+Pushes to `main` touching `packages/**`, `apps/web/**`, `apps/signaling/**`, `package.json`, `pnpm-lock.yaml`, or `.github/workflows/deploy-web.yml` (plus manual `workflow_dispatch`) deploy both services using Wrangler on Cloudflare's free tier. Configure:
+
+- **GitHub Repository Secrets**:
+  - `CLOUDFLARE_API_TOKEN` (Workers Scripts Edit + Cloudflare Pages Edit permissions)
+  - `CLOUDFLARE_ACCOUNT_ID`
+- **GitHub Repository Variables**:
+  - `VITE_SIGNALING_URL` (e.g., `https://pickloupe-signaling.<subdomain>.workers.dev`)
+  - `CF_PAGES_PROJECT` (optional; defaults to `pickloupe`)
+
+If the secrets are not yet configured, pushes to `main` skip deployment cleanly with a notice; manual `workflow_dispatch` fails with an explicit missing-secrets error.
+
+### Manual / First-Time Setup
+
 1. **Signaling Worker (`apps/signaling`)**:
    - Configured with `new_sqlite_classes = ["SignalingRoom"]` and WebSocket Hibernation API to stay within Cloudflare's **Free Tier** limits (100k Worker req/day, free SQLite Durable Objects, no paid plan or TURN required).
    - `ALLOWED_ORIGINS` in `apps/signaling/wrangler.toml` is pre-configured to allow `https://pickloupe.pavanpitiwaduge.com` (plus local dev ports).
