@@ -93,7 +93,7 @@ If the secrets are not yet configured, pushes to `main` skip deployment cleanly 
 1. **Signaling Worker (`apps/signaling`)**:
    - Configured with `new_sqlite_classes = ["SignalingRoom"]` and WebSocket Hibernation API to stay within Cloudflare's **Free Tier** limits (100k Worker req/day, free SQLite Durable Objects, no paid plan or TURN required).
    - `ALLOWED_ORIGINS` in `apps/signaling/wrangler.toml` is pre-configured to allow `https://pickloupe.pavanpitiwaduge.com` (plus local dev ports).
-   - Deploy: `pnpm --filter @pickloupe/signaling deploy`.
+   - Deploy: `pnpm --filter @pickloupe/signaling run deploy`.
 2. **Web PWA (`apps/web/dist-pwa`)**:
    - Set `VITE_SIGNALING_URL=https://<your-worker>.workers.dev` during `pnpm build:web-pwa`.
    - Deploy `apps/web/dist-pwa` to Cloudflare Pages (`_redirects` is generated automatically for `/remote` SPA routing, and `<link rel="canonical">` points to `https://pickloupe.pavanpitiwaduge.com/`).
