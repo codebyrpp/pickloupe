@@ -6,7 +6,7 @@ import {
   type RotationDegrees,
   type ZoomState,
 } from '@pickloupe/shared';
-import { photoUrl } from '../../api';
+import { usePhotoSrc } from '../../runtime/RuntimeContext';
 
 interface ZoomMinimapProps {
   sessionId: string;
@@ -36,6 +36,7 @@ export function ZoomMinimap({
 }: ZoomMinimapProps) {
   const draggingRef = useRef(false);
   const boxRef = useRef<HTMLDivElement | null>(null);
+  const thumb = usePhotoSrc(sessionId, photoId, 'thumb');
 
   if (!isZoomed(zoom) || fitW <= 0 || fitH <= 0 || viewW <= 0 || viewH <= 0) {
     return null;
@@ -94,17 +95,19 @@ export function ZoomMinimap({
       onDoubleClick={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
-      <img
-        src={photoUrl(sessionId, photoId, 'thumb')}
-        alt=""
-        draggable={false}
-        className="pointer-events-none absolute left-1/2 top-1/2 max-w-none opacity-85"
-        style={{
-          width: imgW,
-          height: imgH,
-          transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
-        }}
-      />
+      {thumb.src && (
+        <img
+          src={thumb.src}
+          alt=""
+          draggable={false}
+          className="pointer-events-none absolute left-1/2 top-1/2 max-w-none opacity-85"
+          style={{
+            width: imgW,
+            height: imgH,
+            transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
+          }}
+        />
+      )}
 
       {/* Dimmed mask outside active viewport rectangle */}
       <div

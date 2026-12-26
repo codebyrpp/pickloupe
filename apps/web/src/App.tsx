@@ -12,15 +12,7 @@ import {
   type SessionSummary,
   type TriageStatus,
 } from '@pickloupe/shared';
-import {
-  closeActiveSession,
-  deleteSession,
-  fetchSessions,
-  fetchSettings,
-  openFolderSession,
-  updateSettings,
-} from './api';
-import { getDesktopBridge } from './desktopBridge';
+import { useRuntime } from './runtime/RuntimeContext';
 import { CompareStage } from './components/desktop/CompareStage';
 import { ExportModal } from './components/desktop/ExportModal';
 import { Filmstrip } from './components/desktop/Filmstrip';
@@ -31,10 +23,10 @@ import { SettingsModal } from './components/desktop/SettingsModal';
 import { TopBar } from './components/desktop/TopBar';
 import { PhoneRemote } from './components/remote/PhoneRemote';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
-import { usePickloupeSocket } from './hooks/usePickloupeSocket';
 import { useThrottledZoom } from './hooks/useThrottledZoom';
 
 function DesktopApp() {
+  const runtime = useRuntime();
   const {
     session,
     view,
@@ -44,7 +36,7 @@ function DesktopApp() {
     updateLocalZoom,
     setSession,
     setView,
-  } = usePickloupeSocket({
+  } = runtime.useSessionState({
     role: 'desktop',
   });
   const { setZoom, resetZoom, toggleZoom } = useThrottledZoom({
@@ -72,19 +64,20 @@ function DesktopApp() {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
-    fetchSettings()
+    runtime
+      .fetchSettings()
       .then((loaded) => setSettings(loaded))
       .catch(() => {
         // Keep defaults on transient load error
       });
-  }, []);
+  }, [runtime]);
 
   const handleUpdateSettings = useCallback(
     async (patch: { clustering?: Partial<ClusteringSettings> }) => {
-      const next = await updateSettings(patch);
+      const next = await runtime.updateSettings(patch);
       setSettings(next);
     },
-    []
+    [runtime]
   );
 
   useEffect(() => {
@@ -98,12 +91,12 @@ function DesktopApp() {
 
   const refreshSessions = useCallback(async () => {
     try {
-      const res = await fetchSessions();
-      setSessions(res.sessions);
+      const loaded = await runtime.listSessions();
+      setSessions(loaded);
     } catch {
       // ignore transient error
     }
-  }, []);
+  }, [runtime]);
 
   useEffect(() => {
     if (!session) {
@@ -115,9 +108,43 @@ function DesktopApp() {
     setOpening(true);
     setOpenError(null);
     try {
-      const res = await openFolderSession(folderPath);
+      const res = await runtime.openSessionFolder(folderPath);
       setSession(res.session);
       setView(res.view);
+    } catch (err) {
+      setOpenError((err as Error).message);
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  const handlePickNativeFolder = async () => {
+    if (!runtime.pickAndOpenFolder) return;
+    setOpening(true);
+    setOpenError(null);
+    try {
+      const res = await runtime.pickAndOpenFolder();
+      if (res) {
+        setSession(res.session);
+        setView(res.view);
+      }
+    } catch (err) {
+      setOpenError((err as Error).message);
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  const handleOpenFilesFromInput = async (files: FileList | File[]) => {
+    if (!runtime.openFilesFromInput) return;
+    setOpening(true);
+    setOpenError(null);
+    try {
+      const res = await runtime.openFilesFromInput(files);
+      if (res) {
+        setSession(res.session);
+        setView(res.view);
+      }
     } catch (err) {
       setOpenError((err as Error).message);
     } finally {
@@ -129,21 +156,20 @@ function DesktopApp() {
   handleOpenFolderRef.current = handleOpenFolder;
 
   useEffect(() => {
-    const bridge = getDesktopBridge();
-    if (!bridge) return;
-    return bridge.onOpenFolder((folderPath) => {
+    if (!runtime.onExternalOpenFolder) return;
+    return runtime.onExternalOpenFolder((folderPath) => {
       void handleOpenFolderRef.current(folderPath);
     });
-  }, []);
+  }, [runtime]);
 
   const handleBackToLauncher = async () => {
-    await closeActiveSession();
+    await runtime.closeSession();
     setSession(null);
     void refreshSessions();
   };
 
   const handleDeleteSession = async (id: string) => {
-    await deleteSession(id);
+    await runtime.deleteSession(id);
     void refreshSessions();
   };
 
@@ -323,6 +349,8 @@ function DesktopApp() {
           onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenFolder={(dir) => void handleOpenFolder(dir)}
+          onPickNativeFolder={() => void handlePickNativeFolder()}
+          onOpenFilesFromInput={(files) => void handleOpenFilesFromInput(files)}
           onDeleteSession={(id) => void handleDeleteSession(id)}
         />
         <SettingsModal

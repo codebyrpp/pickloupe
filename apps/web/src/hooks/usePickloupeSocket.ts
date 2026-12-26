@@ -12,7 +12,14 @@ import {
   type ZoomState,
 } from '@pickloupe/shared';
 
-export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'unauthorized' | 'replaced';
+export type ConnectionState =
+  | 'connecting'
+  | 'connected'
+  | 'reconnecting'
+  | 'unauthorized'
+  | 'replaced'
+  | 'failed'
+  | 'expired';
 
 export interface TriageFlash {
   photoId: string;

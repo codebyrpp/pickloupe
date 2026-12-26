@@ -19,7 +19,7 @@ import {
   type ClusteringStatus,
   type ClusterSensitivity,
 } from '@pickloupe/shared';
-import { fetchClusteringAddon, installClusteringAddon, removeClusteringAddon } from '../../api';
+import { useRuntime } from '../../runtime/RuntimeContext';
 
 interface SettingsModalProps {
   open: boolean;
@@ -44,6 +44,8 @@ export function SettingsModal({
   onToggleTheme,
   onClose,
 }: SettingsModalProps) {
+  const runtime = useRuntime();
+  const supportsClustering = runtime.capabilities.supportsClustering;
   const [addonInfo, setAddonInfo] = useState<ClusteringAddonInfo | null>(null);
   const [loadingInfo, setLoadingInfo] = useState(false);
   const [addonBusy, setAddonBusy] = useState(false);
@@ -51,16 +53,17 @@ export function SettingsModal({
   const [confirmRemove, setConfirmRemove] = useState(false);
 
   const loadAddonInfo = useCallback(async () => {
+    if (!supportsClustering || !runtime.fetchClusteringAddon) return;
     setLoadingInfo(true);
     try {
-      const info = await fetchClusteringAddon();
+      const info = await runtime.fetchClusteringAddon();
       setAddonInfo(info);
     } catch (err) {
       setAddonError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoadingInfo(false);
     }
-  }, []);
+  }, [supportsClustering, runtime]);
 
   useEffect(() => {
     if (!open) {
@@ -80,10 +83,11 @@ export function SettingsModal({
   const estimatedLabel = formatMegabytes(addonInfo?.estimatedDownloadBytes ?? 53 * 1024 * 1024);
 
   const handleInstall = async () => {
+    if (!runtime.installClusteringAddon) return;
     setAddonBusy(true);
     setAddonError(null);
     try {
-      const next = await installClusteringAddon();
+      const next = await runtime.installClusteringAddon();
       setAddonInfo(next);
     } catch (err) {
       setAddonError(err instanceof Error ? err.message : String(err));
@@ -94,6 +98,7 @@ export function SettingsModal({
   };
 
   const handleRemove = async () => {
+    if (!runtime.removeClusteringAddon) return;
     if (!confirmRemove) {
       setConfirmRemove(true);
       return;
@@ -101,7 +106,7 @@ export function SettingsModal({
     setAddonBusy(true);
     setAddonError(null);
     try {
-      await removeClusteringAddon();
+      await runtime.removeClusteringAddon();
       setConfirmRemove(false);
       await loadAddonInfo();
     } catch (err) {
@@ -180,6 +185,8 @@ export function SettingsModal({
 
         {/* Body */}
         <div className="quiet-scroll space-y-6 overflow-y-auto p-5">
+          {supportsClustering && (
+          <>
           {/* Smart Grouping Add-on */}
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -414,6 +421,8 @@ export function SettingsModal({
           </section>
 
           <div className="h-px" style={{ backgroundColor: 'var(--border-subtle)' }} />
+          </>
+          )}
 
           {/* Appearance */}
           <section className="flex items-center justify-between gap-3">
