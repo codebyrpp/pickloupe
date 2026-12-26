@@ -121,10 +121,82 @@
   animation: triagePulse 700ms ease-out forwards;
 }
 
+/* Precision viewfinder corner brackets for the launcher stage */
+.loupe-frame {
+  position: relative;
+}
+
+.loupe-corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  border-color: var(--accent-warm);
+  opacity: 0.72;
+  transition: opacity 180ms ease;
+}
+
+.loupe-frame:hover .loupe-corner,
+.loupe-frame:focus-within .loupe-corner {
+  opacity: 1;
+}
+
+.loupe-corner-tl {
+  top: 12px;
+  left: 12px;
+  border-top: 2px solid var(--accent-warm);
+  border-left: 2px solid var(--accent-warm);
+  border-top-left-radius: 3px;
+}
+
+.loupe-corner-tr {
+  top: 12px;
+  right: 12px;
+  border-top: 2px solid var(--accent-warm);
+  border-right: 2px solid var(--accent-warm);
+  border-top-right-radius: 3px;
+}
+
+.loupe-corner-bl {
+  bottom: 12px;
+  left: 12px;
+  border-bottom: 2px solid var(--accent-warm);
+  border-left: 2px solid var(--accent-warm);
+  border-bottom-left-radius: 3px;
+}
+
+.loupe-corner-br {
+  bottom: 12px;
+  right: 12px;
+  border-bottom: 2px solid var(--accent-warm);
+  border-right: 2px solid var(--accent-warm);
+  border-bottom-right-radius: 3px;
+}
+
+@keyframes launcherReveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.launcher-reveal {
+  animation: launcherReveal 280ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-triage-pill {
     animation: none;
     opacity: 1;
+  }
+  .launcher-reveal {
+    animation: none;
+    opacity: 1;
+  }
+  .loupe-corner {
+    transition: none;
   }
 }
 

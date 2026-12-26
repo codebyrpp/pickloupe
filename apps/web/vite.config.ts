@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const webPkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
 const serverPort = process.env.PICKLOUPE_SERVER_PORT || '4173';
 const PWA_ORIGIN = 'https://pickloupe.pavanpitiwaduge.com';
 
@@ -82,6 +86,7 @@ export default defineConfig(({ mode }) => {
     ],
     define: {
       __PICKLOUPE_RUNTIME__: JSON.stringify(isPwa ? 'web' : 'server'),
+      __PICKLOUPE_VERSION__: JSON.stringify(webPkg.version),
     },
     worker: {
       format: 'es',

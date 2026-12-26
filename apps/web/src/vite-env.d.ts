@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 declare const __PICKLOUPE_RUNTIME__: 'server' | 'web';
+declare const __PICKLOUPE_VERSION__: string;
 
 interface FileSystemPermissionDescriptor {
   mode?: 'read' | 'readwrite';

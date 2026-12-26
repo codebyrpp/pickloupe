@@ -5,12 +5,24 @@ test.describe('Web PWA triage, EXIF bursts, HEIC placeholder, and persistence', 
     page,
     webEnv,
   }) => {
-    // Launcher header shows GitHub link and friendly desktop app callout
+    // Launcher header shows GitHub link and direct desktop installer downloads
     await expect(page.getByRole('link', { name: /GitHub/i })).toHaveAttribute(
       'href',
       'https://github.com/codebyrpp/pickloupe'
     );
-    await expect(page.getByRole('link', { name: /Get desktop app/i })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: /Windows/i })).toHaveAttribute(
+      'href',
+      /https:\/\/github\.com\/codebyrpp\/pickloupe\/releases\/download\/v.+\/PickLoupe-Setup-.+-x64\.exe$/
+    );
+    await expect(page.getByRole('link', { name: /macOS/i })).toHaveAttribute(
+      'href',
+      /https:\/\/github\.com\/codebyrpp\/pickloupe\/releases\/download\/v.+\/PickLoupe-.+-arm64\.dmg$/
+    );
+    await expect(page.getByRole('link', { name: /Linux/i })).toHaveAttribute(
+      'href',
+      /https:\/\/github\.com\/codebyrpp\/pickloupe\/releases\/download\/v.+\/PickLoupe-.+-x86_64\.AppImage$/
+    );
+    await expect(page.getByRole('link', { name: /Release notes/i })).toHaveAttribute(
       'href',
       'https://github.com/codebyrpp/pickloupe/releases/latest'
     );
