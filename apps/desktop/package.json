@@ -16,7 +16,9 @@
   },
   "dependencies": {
     "@pickloupe/server": "workspace:*",
-    "@pickloupe/shared": "workspace:*"
+    "@pickloupe/shared": "workspace:*",
+    "heic-convert": "^2.1.0",
+    "sharp": "^0.33.5"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",

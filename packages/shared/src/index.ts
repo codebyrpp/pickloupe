@@ -54,6 +54,69 @@ export interface BurstGroup {
   endMs: number;
 }
 
+export type ClusterSensitivity = 'strict' | 'balanced' | 'loose';
+
+export const CLUSTER_SENSITIVITY_THRESHOLDS: Record<ClusterSensitivity, number> = {
+  strict: 0.935,
+  balanced: 0.915,
+  loose: 0.885,
+};
+
+export interface PhotoCluster {
+  id: string;
+  source: 'exif' | 'dinov2';
+  subfolder: string;
+  photoIds: string[];
+  representativePhotoId: string;
+  avgSimilarity?: number;
+  minSimilarity?: number;
+}
+
+export type ClusteringAddonState = 'not_installed' | 'downloading' | 'ready' | 'error';
+
+export type ClusteringPhase = 'idle' | 'indexing' | 'clustering' | 'ready' | 'paused' | 'error';
+
+export interface ClusteringStatus {
+  addonState: ClusteringAddonState;
+  phase: ClusteringPhase;
+  completed: number;
+  total: number;
+  sensitivity: ClusterSensitivity;
+  modelId?: string;
+  downloadProgress?: number;
+  downloadSizeBytes?: number;
+  error?: string;
+}
+
+export interface ClusteringAddonInfo {
+  state: ClusteringAddonState;
+  platformKey: string;
+  supported: boolean;
+  installedVersion?: string;
+  modelId?: string;
+  estimatedDownloadBytes: number;
+  installDir: string;
+  error?: string;
+}
+
+export type ClusteringRunMode = 'auto' | 'manual';
+
+export interface ClusteringSettings {
+  runMode: ClusteringRunMode;
+  defaultSensitivity: ClusterSensitivity;
+}
+
+export interface AppSettings {
+  clustering: ClusteringSettings;
+}
+
+export const DEFAULT_APP_SETTINGS: AppSettings = {
+  clustering: {
+    runMode: 'auto',
+    defaultSensitivity: 'strict',
+  },
+};
+
 export interface ShootCounts {
   total: number;
   unreviewed: number;
@@ -83,6 +146,8 @@ export interface SessionData {
   subfolders: string[];
   photos: PhotoItem[];
   burstGroups: BurstGroup[];
+  clusters: PhotoCluster[];
+  clustering: ClusteringStatus;
   counts: ShootCounts;
   canUndo: boolean;
 }
@@ -97,6 +162,8 @@ export interface ActiveViewState {
   zoom: ZoomState;
   compareMode: boolean;
   comparePhotoIds: string[];
+  compareClusterId: string | null;
+  clusterStackMode: boolean;
   phoneConnected: boolean;
   targetCount: number | null;
   canUndo: boolean;
@@ -168,6 +235,16 @@ export type WsClientMessage =
   | { type: 'set_target_count'; targetCount: number | null }
   | { type: 'set_compare'; enabled: boolean; photoIds?: string[] }
   | { type: 'compare_burst'; burstGroupId: string }
+  | { type: 'compare_cluster'; clusterId: string }
+  | { type: 'set_cluster_sensitivity'; sensitivity: ClusterSensitivity }
+  | { type: 'set_cluster_stack_mode'; enabled: boolean }
+  | { type: 'control_clustering'; action: 'start' | 'pause' | 'resume' }
+  | {
+      type: 'keep_cluster_winner';
+      clusterId?: string;
+      winnerPhotoId: string;
+      scope: 'visible' | 'cluster';
+    }
   | { type: 'ping' };
 
 export type WsServerMessage =
@@ -181,6 +258,19 @@ export type WsServerMessage =
       counts: ShootCounts;
       canUndo: boolean;
     }
+  | {
+      type: 'photos_updated';
+      updates: Array<{
+        photoId: string;
+        status: TriageStatus;
+        rotation: RotationDegrees;
+      }>;
+      counts: ShootCounts;
+      canUndo: boolean;
+      flash?: { photoId: string; status: TriageStatus };
+    }
+  | { type: 'clustering_status'; status: ClusteringStatus }
+  | { type: 'clusters_updated'; clusters: PhotoCluster[]; status: ClusteringStatus }
   | { type: 'phone_status'; connected: boolean }
   | { type: 'error'; message: string }
   | { type: 'pong' };

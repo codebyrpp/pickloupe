@@ -4,13 +4,17 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
-import type { ExportRequest } from '@pickloupe/shared';
+import type { ClusteringSettings, ExportRequest } from '@pickloupe/shared';
 import { loadServerConfig, type ServerConfig } from './config.js';
 import { runExport } from './services/exportService.js';
 import { browseDirectory } from './services/fsBrowser.js';
 import { ImagePipeline, type ImageSize } from './services/imagePipeline.js';
 import { PairingService } from './services/pairingService.js';
 import { SessionStore } from './services/sessionStore.js';
+import { SettingsStore } from './services/settingsStore.js';
+import { AddonManager } from './services/clustering/addonManager.js';
+import { ClusterService } from './services/clustering/clusterService.js';
+import { FeatureCache } from './services/clustering/featureCache.js';
 import { RealtimeHub } from './ws/hub.js';
 
 export function isLoopbackIp(ip: string | undefined): boolean {
@@ -24,17 +28,47 @@ export interface PickloupeServer {
   hub: RealtimeHub;
   pairing: PairingService;
   sessionStore: SessionStore;
+  settingsStore: SettingsStore;
   imagePipeline: ImagePipeline;
+  addonManager: AddonManager;
+  featureCache: FeatureCache;
+  clusterService: ClusterService;
 }
 
 export async function createServer(overrides?: Partial<ServerConfig>): Promise<PickloupeServer> {
   const config = loadServerConfig(overrides);
   const sessionStore = new SessionStore(config.sessionsDir);
+  const settingsStore = new SettingsStore(config.dataDir);
+  await settingsStore.load();
   const imagePipeline = new ImagePipeline(config.cacheDir);
   const pairing = new PairingService();
   const hub = new RealtimeHub(sessionStore);
+  const addonManager = new AddonManager(config.addonsDir);
+  const featureCache = new FeatureCache(config.cacheDir);
+  const clusterService = new ClusterService({
+    addonManager,
+    featureCache,
+    imagePipeline,
+    workerPath: config.clusterWorkerPath,
+    getSettings: () => settingsStore.get(),
+    callbacks: {
+      onStatus: (status) => hub.broadcastClusteringStatus(status),
+      onClusters: (clusters, status) => hub.broadcastClustersUpdated(clusters, status),
+    },
+  });
+
+  hub.setClusteringHooks({
+    onSetSensitivity: (sensitivity) => clusterService.setSensitivity(sensitivity),
+    onControl: (action) => clusterService.control(action),
+  });
 
   const app = Fastify({ logger: false });
+
+  app.addHook('onClose', async () => {
+    await clusterService.dispose();
+    await sessionStore.flushWrites();
+    await settingsStore.flushWrites();
+  });
 
   await app.register(cors, { origin: true });
   await app.register(websocket);
@@ -97,7 +131,14 @@ export async function createServer(overrides?: Partial<ServerConfig>): Promise<P
     }
     try {
       const loaded = await sessionStore.openFolder(body.folderPath);
+      const addonInfo = await addonManager.getInfo();
+      loaded.data.clustering = {
+        ...loaded.data.clustering,
+        addonState: addonInfo.state,
+        error: addonInfo.error,
+      };
       hub.setSession(loaded);
+      void clusterService.attachSession(loaded);
       return { session: loaded.data, view: hub.getViewState() };
     } catch (err) {
       return reply.code(400).send({ error: (err as Error).message });
@@ -105,6 +146,7 @@ export async function createServer(overrides?: Partial<ServerConfig>): Promise<P
   });
 
   app.post('/api/sessions/close', { preHandler: requireLoopback }, async () => {
+    await clusterService.attachSession(null);
     hub.setSession(null);
     return { ok: true };
   });
@@ -112,10 +154,48 @@ export async function createServer(overrides?: Partial<ServerConfig>): Promise<P
   app.delete('/api/sessions/:id', { preHandler: requireLoopback }, async (request) => {
     const { id } = request.params as { id: string };
     if (hub.getLoadedSession()?.data.id === id) {
+      await clusterService.attachSession(null);
       hub.setSession(null);
     }
     await sessionStore.deleteSession(id);
     await imagePipeline.clearSessionCache(id);
+    return { ok: true };
+  });
+
+  // --- Host-only Settings ---
+  app.get('/api/settings', { preHandler: requireLoopback }, async () => {
+    return settingsStore.get();
+  });
+
+  app.patch('/api/settings', { preHandler: requireLoopback }, async (request) => {
+    const body = (request.body ?? {}) as { clustering?: Partial<ClusteringSettings> };
+    const updated = await settingsStore.update(body);
+    await clusterService.onSettingsUpdated(updated);
+    return updated;
+  });
+
+  // --- Host-only Clustering Add-on Management ---
+  app.get('/api/clustering/addon', { preHandler: requireLoopback }, async () => {
+    return addonManager.getInfo();
+  });
+
+  app.post('/api/clustering/addon/install', { preHandler: requireLoopback }, async (_request, reply) => {
+    try {
+      const info = await addonManager.install((progress, _downloaded, total) => {
+        clusterService.reportDownloadProgress(progress, total);
+      });
+      await clusterService.onAddonInstalled();
+      return info;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      clusterService.reportDownloadError(message);
+      return reply.code(400).send({ error: message });
+    }
+  });
+
+  app.delete('/api/clustering/addon', { preHandler: requireLoopback }, async () => {
+    await clusterService.onAddonRemoved();
+    await addonManager.uninstall();
     return { ok: true };
   });
 
@@ -144,8 +224,17 @@ export async function createServer(overrides?: Partial<ServerConfig>): Promise<P
       return reply.code(404).send({ error: 'Active session not found' });
     }
     try {
-      const result = await runExport(loaded.data, loaded.source, body);
-      return result;
+      if (body.mode === 'move') {
+        await clusterService.pauseForExport();
+      }
+      try {
+        const result = await runExport(loaded.data, loaded.source, body);
+        return result;
+      } finally {
+        if (body.mode === 'move') {
+          clusterService.resumeAfterExport();
+        }
+      }
     } catch (err) {
       return reply.code(400).send({ error: (err as Error).message });
     }
@@ -240,5 +329,16 @@ export async function createServer(overrides?: Partial<ServerConfig>): Promise<P
     });
   }
 
-  return { app, config, hub, pairing, sessionStore, imagePipeline };
+  return {
+    app,
+    config,
+    hub,
+    pairing,
+    sessionStore,
+    settingsStore,
+    imagePipeline,
+    addonManager,
+    featureCache,
+    clusterService,
+  };
 }

@@ -6,10 +6,12 @@ export interface ServerConfig {
   dataDir: string;
   sessionsDir: string;
   cacheDir: string;
+  addonsDir: string;
   port: number;
   host: string;
   pairingPort?: number;
   webDistDir?: string;
+  clusterWorkerPath?: string;
 }
 
 export function resolveAppDataDir(override?: string): string {
@@ -31,17 +33,23 @@ export function resolveAppDataDir(override?: string): string {
   return path.join(xdg, 'pickloupe');
 }
 
-export function ensureDataDirs(dataDir: string): { sessionsDir: string; cacheDir: string } {
+export function ensureDataDirs(dataDir: string): {
+  sessionsDir: string;
+  cacheDir: string;
+  addonsDir: string;
+} {
   const sessionsDir = path.join(dataDir, 'sessions');
   const cacheDir = path.join(dataDir, 'cache');
+  const addonsDir = path.join(dataDir, 'addons');
   fs.mkdirSync(sessionsDir, { recursive: true });
   fs.mkdirSync(cacheDir, { recursive: true });
-  return { sessionsDir, cacheDir };
+  fs.mkdirSync(addonsDir, { recursive: true });
+  return { sessionsDir, cacheDir, addonsDir };
 }
 
 export function loadServerConfig(overrides?: Partial<ServerConfig>): ServerConfig {
   const dataDir = resolveAppDataDir(overrides?.dataDir);
-  const { sessionsDir, cacheDir } = ensureDataDirs(dataDir);
+  const { sessionsDir, cacheDir, addonsDir } = ensureDataDirs(dataDir);
   const port = overrides?.port ?? Number(process.env.PICKLOUPE_PORT || 4173);
   const host = overrides?.host ?? (process.env.PICKLOUPE_HOST || '0.0.0.0');
   const pairingPort =
@@ -52,9 +60,11 @@ export function loadServerConfig(overrides?: Partial<ServerConfig>): ServerConfi
     dataDir,
     sessionsDir,
     cacheDir,
+    addonsDir,
     port,
     host,
     pairingPort,
     webDistDir: overrides?.webDistDir,
+    clusterWorkerPath: overrides?.clusterWorkerPath,
   };
 }

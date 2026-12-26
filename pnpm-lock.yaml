@@ -20,6 +20,12 @@ importers:
       '@pickloupe/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      heic-convert:
+        specifier: ^2.1.0
+        version: 2.1.0
+      sharp:
+        specifier: ^0.33.5
+        version: 0.33.5
     devDependencies:
       '@types/node':
         specifier: ^22.13.4

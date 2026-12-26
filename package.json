@@ -11,7 +11,9 @@
     "typecheck": "pnpm --filter @pickloupe/shared build && pnpm --filter @pickloupe/server build && pnpm --filter @pickloupe/server typecheck && pnpm --filter @pickloupe/web typecheck && pnpm --filter @pickloupe/desktop typecheck",
     "desktop:start": "pnpm build && pnpm --filter @pickloupe/desktop start",
     "desktop:pack": "pnpm build && pnpm --filter @pickloupe/desktop pack",
-    "desktop:dist": "pnpm build && pnpm --filter @pickloupe/desktop dist"
+    "desktop:dist": "pnpm build && pnpm --filter @pickloupe/desktop dist",
+    "addon:build": "node scripts/build-clustering-addon.mjs --build",
+    "addon:dev-install": "node scripts/build-clustering-addon.mjs --dev-install"
   },
   "engines": {
     "node": ">=20.0.0"

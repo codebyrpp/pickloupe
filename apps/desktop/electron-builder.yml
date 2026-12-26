@@ -9,6 +9,7 @@ extraResources:
     to: web
 asar: true
 asarUnpack:
+  - dist/cluster-worker.cjs
   - node_modules/sharp/**
   - node_modules/@img/**
   - node_modules/detect-libc/**

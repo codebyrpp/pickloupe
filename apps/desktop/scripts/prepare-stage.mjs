@@ -12,9 +12,10 @@ const stageDistDir = path.join(stageDir, 'dist');
 
 const mainBundle = path.join(desktopDir, 'dist/main.cjs');
 const preloadBundle = path.join(desktopDir, 'dist/preload.cjs');
+const clusterWorkerBundle = path.join(desktopDir, 'dist/cluster-worker.cjs');
 const webIndex = path.join(repoRoot, 'apps/web/dist/index.html');
 
-for (const required of [mainBundle, preloadBundle, webIndex]) {
+for (const required of [mainBundle, preloadBundle, clusterWorkerBundle, webIndex]) {
   if (!fs.existsSync(required)) {
     throw new Error(`Missing required build artifact: ${required}`);
   }
@@ -35,6 +36,7 @@ fs.mkdirSync(stageDistDir, { recursive: true });
 
 fs.copyFileSync(mainBundle, path.join(stageDistDir, 'main.cjs'));
 fs.copyFileSync(preloadBundle, path.join(stageDistDir, 'preload.cjs'));
+fs.copyFileSync(clusterWorkerBundle, path.join(stageDistDir, 'cluster-worker.cjs'));
 
 const stagePkg = {
   name: 'pickloupe',

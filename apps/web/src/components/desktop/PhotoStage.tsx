@@ -21,6 +21,7 @@ import {
   zoomAtPoint,
   zoomStateToPixels,
   type BurstGroup,
+  type PhotoCluster,
   type PhotoItem,
   type TriageStatus,
   type ZoomState,
@@ -40,6 +41,7 @@ interface PhotoStageProps {
   zoom: ZoomState;
   canUndo: boolean;
   showInfo: boolean;
+  cluster: PhotoCluster | null;
   burstGroup: BurstGroup | null;
   isPinnedInCompare: boolean;
   triageFlash: TriageFlash | null;
@@ -53,6 +55,7 @@ interface PhotoStageProps {
   onToggleZoom: () => void;
   onToggleInfo: () => void;
   onTogglePinCompare: () => void;
+  onCompareCluster: (clusterId: string) => void;
   onCompareBurst: (burstGroupId: string) => void;
   onClearFilter: () => void;
 }
@@ -66,6 +69,7 @@ export function PhotoStage({
   zoom,
   canUndo,
   showInfo,
+  cluster,
   burstGroup,
   isPinnedInCompare,
   triageFlash,
@@ -79,6 +83,7 @@ export function PhotoStage({
   onToggleZoom,
   onToggleInfo,
   onTogglePinCompare,
+  onCompareCluster,
   onCompareBurst,
   onClearFilter,
 }: PhotoStageProps) {
@@ -259,7 +264,21 @@ export function PhotoStage({
           )}
         </div>
 
-        {burstGroup && (
+        {cluster ? (
+          <button
+            type="button"
+            onClick={() => onCompareCluster(cluster.id)}
+            className="pointer-events-auto flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-opacity hover:opacity-90"
+            style={{
+              backgroundColor: 'rgba(22, 21, 19, 0.86)',
+              borderColor: 'var(--accent-warm)',
+              color: 'var(--accent-warm)',
+            }}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            {cluster.photoIds.length} similar shots — Compare
+          </button>
+        ) : burstGroup ? (
           <button
             type="button"
             onClick={() => onCompareBurst(burstGroup.id)}
@@ -273,7 +292,7 @@ export function PhotoStage({
             <Layers className="h-3.5 w-3.5" />
             {burstGroup.photoIds.length} similar shots — Compare
           </button>
-        )}
+        ) : null}
 
         <div className="pointer-events-auto flex items-center gap-1.5">
           {photo.status !== 'unreviewed' && (

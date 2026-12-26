@@ -107,10 +107,15 @@ export function PhoneRemote() {
     return session.photos.find((p) => p.id === view.activePhotoId) ?? null;
   }, [activeIndex, filteredPhotos, session, view.activePhotoId]);
 
-  const burstGroup = useMemo(() => {
-    if (!session || !activePhoto?.burstGroupId) return null;
-    return session.burstGroups.find((g) => g.id === activePhoto.burstGroupId) ?? null;
+  const activeCluster = useMemo(() => {
+    if (!session || !activePhoto) return null;
+    return session.clusters.find((c) => c.photoIds.includes(activePhoto.id)) ?? null;
   }, [session, activePhoto]);
+
+  const burstGroup = useMemo(() => {
+    if (!session || activeCluster || !activePhoto?.burstGroupId) return null;
+    return session.burstGroups.find((g) => g.id === activePhoto.burstGroupId) ?? null;
+  }, [session, activeCluster, activePhoto]);
 
   const comparePhotos = useMemo(() => {
     if (!session || !view.compareMode) return [];
@@ -433,6 +438,23 @@ export function PhoneRemote() {
             >
               <Columns2 className="h-3.5 w-3.5" />
               Exit compare
+            </button>
+          ) : activeCluster ? (
+            <button
+              type="button"
+              onClick={() => {
+                buzz();
+                send({ type: 'compare_cluster', clusterId: activeCluster.id });
+              }}
+              className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium"
+              style={{
+                borderColor: 'var(--accent-warm)',
+                backgroundColor: 'var(--accent-warm-soft)',
+                color: 'var(--accent-warm)',
+              }}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              Compare {activeCluster.photoIds.length}
             </button>
           ) : burstGroup ? (
             <button
