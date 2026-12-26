@@ -1,7 +1,40 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Columns2 } from 'lucide-react';
+import { Columns2, FileImage } from 'lucide-react';
 import type { PhotoCluster, PhotoItem } from '@pickloupe/shared';
-import { photoUrl } from '../../api';
+import { usePhotoSrc } from '../../runtime/RuntimeContext';
+
+function FilmstripThumb({
+  sessionId,
+  photo,
+}: {
+  sessionId: string;
+  photo: PhotoItem;
+}) {
+  const thumb = usePhotoSrc(sessionId, photo.id, 'thumb');
+  if (thumb.status === 'unsupported') {
+    return (
+      <div
+        className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-[9px] font-medium"
+        style={{ color: 'var(--ink-muted)', backgroundColor: 'var(--bg-elevated)' }}
+      >
+        <FileImage className="h-3.5 w-3.5 opacity-60" />
+        <span>{photo.extension.replace('.', '').toUpperCase() || 'RAW'}</span>
+      </div>
+    );
+  }
+  if (!thumb.src) {
+    return <div className="h-full w-full" style={{ backgroundColor: 'var(--bg-canvas)' }} />;
+  }
+  return (
+    <img
+      src={thumb.src}
+      alt={photo.filename}
+      loading="lazy"
+      className="h-full w-full object-cover"
+      style={{ transform: `rotate(${photo.rotation}deg)` }}
+    />
+  );
+}
 
 interface FilmstripProps {
   sessionId: string;
@@ -175,13 +208,7 @@ export function Filmstrip({
                   : `${photo.filename} (Shift-click to add/remove in compare)`
               }
             >
-              <img
-                src={photoUrl(sessionId, photo.id, 'thumb')}
-                alt={photo.filename}
-                loading="lazy"
-                className="h-full w-full object-cover"
-                style={{ transform: `rotate(${photo.rotation}deg)` }}
-              />
+              <FilmstripThumb sessionId={sessionId} photo={photo} />
               {statusColor !== 'transparent' && (
                 <span
                   className="absolute inset-x-0 bottom-0 h-1"

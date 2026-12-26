@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowUp, Folder, HardDrive, Loader2, X } from 'lucide-react';
 import type { FsBrowseResult } from '@pickloupe/shared';
-import { browseFs } from '../../api';
+import { useRuntime } from '../../runtime/RuntimeContext';
 
 interface FolderBrowserModalProps {
   open: boolean;
@@ -20,16 +20,18 @@ export function FolderBrowserModal({
   onSelect,
   onClose,
 }: FolderBrowserModalProps) {
+  const runtime = useRuntime();
   const [data, setData] = useState<FsBrowseResult | null>(null);
   const [pathInput, setPathInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadPath = async (target?: string) => {
+    if (!runtime.browseFs) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await browseFs(target);
+      const res = await runtime.browseFs(target);
       setData(res);
       setPathInput(res.currentPath);
     } catch (err) {

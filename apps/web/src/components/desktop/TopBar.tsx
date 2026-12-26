@@ -21,7 +21,7 @@ import {
   type FilterMode,
   type SessionData,
 } from '@pickloupe/shared';
-import { installClusteringAddon, removeClusteringAddon } from '../../api';
+import { useRuntime } from '../../runtime/RuntimeContext';
 
 interface TopBarProps {
   session: SessionData;
@@ -66,6 +66,8 @@ export function TopBar({
   onOpenExport,
   onToggleTheme,
 }: TopBarProps) {
+  const runtime = useRuntime();
+  const { capabilities } = runtime;
   const [editingTarget, setEditingTarget] = useState(false);
   const [targetDraft, setTargetDraft] = useState('');
   const [groupsOpen, setGroupsOpen] = useState(false);
@@ -115,10 +117,11 @@ export function TopBar({
   })();
 
   const handleInstallAddon = async () => {
+    if (!runtime.installClusteringAddon) return;
     setAddonBusy(true);
     setAddonError(null);
     try {
-      await installClusteringAddon();
+      await runtime.installClusteringAddon();
     } catch (err) {
       setAddonError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -127,6 +130,7 @@ export function TopBar({
   };
 
   const handleRemoveAddon = async () => {
+    if (!runtime.removeClusteringAddon) return;
     if (!confirmRemove) {
       setConfirmRemove(true);
       return;
@@ -134,7 +138,7 @@ export function TopBar({
     setAddonBusy(true);
     setAddonError(null);
     try {
-      await removeClusteringAddon();
+      await runtime.removeClusteringAddon();
       setConfirmRemove(false);
     } catch (err) {
       setAddonError(err instanceof Error ? err.message : String(err));
@@ -275,6 +279,7 @@ export function TopBar({
         {/* Right: Actions */}
         <div className="flex shrink-0 items-center gap-1.5">
           {/* Smart Grouping popover */}
+          {capabilities.supportsClustering && (
           <div className="relative" ref={groupsRef}>
             <button
               type="button"
@@ -530,6 +535,7 @@ export function TopBar({
               </div>
             )}
           </div>
+          )}
 
           <button
             type="button"

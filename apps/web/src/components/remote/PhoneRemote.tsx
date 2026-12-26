@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns2,
+  FileImage,
   HelpCircle,
   Layers,
   Minus,
@@ -32,10 +33,33 @@ import {
   type TriageStatus,
   type ZoomState,
 } from '@pickloupe/shared';
-import { photoUrl } from '../../api';
-import { usePickloupeSocket } from '../../hooks/usePickloupeSocket';
+import { usePhotoSrc, useRuntime } from '../../runtime/RuntimeContext';
 import { useProgressivePhoto } from '../../hooks/useProgressivePhoto';
 import { useThrottledZoom } from '../../hooks/useThrottledZoom';
+
+function RemoteCompareThumb({
+  sessionId,
+  photo,
+  token,
+}: {
+  sessionId: string;
+  photo: PhotoItem;
+  token: string | null;
+}) {
+  const thumb = usePhotoSrc(sessionId, photo.id, 'thumb', token);
+  if (thumb.status === 'unsupported') {
+    return <FileImage className="h-7 w-7 opacity-50" style={{ color: 'var(--ink-muted)' }} />;
+  }
+  if (!thumb.src) return null;
+  return (
+    <img
+      src={thumb.src}
+      alt={photo.filename}
+      className="max-h-full max-w-full rounded-lg object-contain"
+      style={{ transform: `rotate(${photo.rotation}deg)` }}
+    />
+  );
+}
 
 const SWIPE_X_THRESHOLD = 75;
 const SWIPE_Y_THRESHOLD = 65;
@@ -59,12 +83,14 @@ function readInitialToken(): string | null {
 }
 
 export function PhoneRemote() {
+  const runtime = useRuntime();
   const [token] = useState<string | null>(() => readInitialToken());
-  const { connectionState, session, view, send, updateLocalZoom, reconnectNow } = usePickloupeSocket({
-    role: 'phone',
-    token,
-    enabled: Boolean(token),
-  });
+  const { connectionState, session, view, send, updateLocalZoom, reconnectNow } =
+    runtime.useSessionState({
+      role: 'phone',
+      token,
+      enabled: runtime.capabilities.pairingTransport === 'webrtc' ? true : Boolean(token),
+    });
   const { setZoom, resetZoom, toggleZoom } = useThrottledZoom({
     zoom: view.zoom,
     updateLocalZoom,
@@ -124,7 +150,7 @@ export function PhoneRemote() {
   }, [session, view.compareMode, view.comparePhotoIds]);
 
   const zoomed = isZoomed(view.zoom);
-  const { src: activeCardSrc } = useProgressivePhoto(
+  const { src: activeCardSrc, status: activeCardStatus } = useProgressivePhoto(
     session?.id ?? '',
     activePhoto?.id ?? null,
     Boolean(session && activePhoto && (zoomMode || view.zoom.scale > 1.25)),
@@ -180,15 +206,15 @@ export function PhoneRemote() {
 
   // Preload next 2 previews for instant swiping
   useEffect(() => {
-    if (!session || !token || activeIndex < 0) return;
+    if (!session || activeIndex < 0 || !runtime.preloadPhoto) return;
+    if (runtime.capabilities.pairingTransport === 'lan-ws' && !token) return;
     for (let offset = 1; offset <= 2; offset++) {
       const next = filteredPhotos[activeIndex + offset];
       if (next) {
-        const img = new Image();
-        img.src = photoUrl(session.id, next.id, 'preview', token);
+        runtime.preloadPhoto(session.id, next.id, 'preview', token);
       }
     }
-  }, [session, token, filteredPhotos, activeIndex]);
+  }, [runtime, session, token, filteredPhotos, activeIndex]);
 
   const buzz = () => {
     try {
@@ -248,7 +274,11 @@ export function PhoneRemote() {
     }
   };
 
-  if (!token || connectionState === 'unauthorized') {
+  if (
+    (runtime.capabilities.pairingTransport !== 'webrtc' && !token) ||
+    connectionState === 'unauthorized' ||
+    connectionState === 'expired'
+  ) {
     return (
       <div className="remote-shell flex flex-col items-center justify-center p-8 text-center">
         <WifiOff className="mb-4 h-10 w-10" style={{ color: 'var(--reject)' }} />
@@ -256,6 +286,26 @@ export function PhoneRemote() {
         <p className="max-w-xs text-sm" style={{ color: 'var(--ink-secondary)' }}>
           Open PickLoupe on your computer, click Pair phone, and scan the new QR code.
         </p>
+      </div>
+    );
+  }
+
+  if (connectionState === 'failed') {
+    return (
+      <div className="remote-shell flex flex-col items-center justify-center p-8 text-center">
+        <WifiOff className="mb-4 h-10 w-10" style={{ color: 'var(--reject)' }} />
+        <h1 className="mb-2 text-lg font-semibold">Direct connection failed</h1>
+        <p className="mb-5 max-w-xs text-sm" style={{ color: 'var(--ink-secondary)' }}>
+          Your network may be blocking direct STUN peer-to-peer connections. Try the same Wi-Fi network or use PickLoupe Desktop.
+        </p>
+        <button
+          type="button"
+          onClick={reconnectNow}
+          className="rounded-xl px-5 py-2.5 text-sm font-semibold"
+          style={{ backgroundColor: 'var(--accent-warm)', color: 'var(--accent-ink)' }}
+        >
+          Retry connection
+        </button>
       </div>
     );
   }
@@ -522,12 +572,7 @@ export function PhoneRemote() {
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor }}
               >
                 <div className="relative flex min-h-[120px] flex-1 items-center justify-center p-1.5">
-                  <img
-                    src={photoUrl(session.id, p.id, 'thumb', token)}
-                    alt={p.filename}
-                    className="max-h-full max-w-full rounded-lg object-contain"
-                    style={{ transform: `rotate(${p.rotation}deg)` }}
-                  />
+                  <RemoteCompareThumb sessionId={session.id} photo={p} token={token} />
                 </div>
                 <div className="grid grid-cols-3 gap-1 p-1.5">
                   <button
@@ -785,7 +830,12 @@ export function PhoneRemote() {
                 pointersRef.current.delete(e.pointerId);
               }}
             >
-              {activeCardSrc && (
+              {activeCardStatus === 'unsupported' ? (
+                <div className="flex flex-col items-center gap-2 p-6 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
+                  <FileImage className="h-9 w-9 opacity-50" />
+                  <span>Preview unsupported ({activePhoto.extension.replace('.', '').toUpperCase()})</span>
+                </div>
+              ) : activeCardSrc && (
                 <div
                   className="relative flex shrink-0 items-center justify-center"
                   style={

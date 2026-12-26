@@ -3,6 +3,7 @@ import {
   Check,
   Copy,
   Download,
+  FileArchive,
   FileText,
   FolderInput,
   FolderOpen,
@@ -18,8 +19,7 @@ import type {
   SessionData,
   TriageStatus,
 } from '@pickloupe/shared';
-import { executeExport } from '../../api';
-import { getDesktopBridge } from '../../desktopBridge';
+import { useRuntime } from '../../runtime/RuntimeContext';
 import { FolderBrowserModal } from './FolderBrowserModal';
 
 interface ExportModalProps {
@@ -29,7 +29,12 @@ interface ExportModalProps {
 }
 
 export function ExportModal({ open, session, onClose }: ExportModalProps) {
-  const [mode, setMode] = useState<ExportMode>('copy');
+  const runtime = useRuntime();
+  const { capabilities } = runtime;
+  const supportedModes = capabilities.supportedExportModes;
+  const [mode, setMode] = useState<ExportMode>(
+    supportedModes.includes('copy') ? 'copy' : supportedModes[0] ?? 'list'
+  );
   const [includeKeep, setIncludeKeep] = useState(true);
   const [includeMaybe, setIncludeMaybe] = useState(false);
   const [destinationDir, setDestinationDir] = useState('');
@@ -43,7 +48,7 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
   const [result, setResult] = useState<ExportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const desktopBridge = getDesktopBridge();
+  const isWeb = capabilities.runtime === 'web';
 
   const statuses: TriageStatus[] = useMemo(() => {
     const out: TriageStatus[] = [];
@@ -70,13 +75,14 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
       return;
     }
     let cancelled = false;
-    executeExport({
-      sessionId: session.id,
-      mode: 'list',
-      statuses,
-      listFormat,
-      useRelativePath,
-    })
+    runtime
+      .executeExport({
+        sessionId: session.id,
+        mode: 'list',
+        statuses,
+        listFormat,
+        useRelativePath,
+      })
       .then((res) => {
         if (!cancelled) setResult(res);
       })
@@ -86,7 +92,7 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
     return () => {
       cancelled = true;
     };
-  }, [open, mode, session.id, statuses, listFormat, useRelativePath]);
+  }, [open, mode, session.id, statuses, listFormat, useRelativePath, runtime]);
 
   useEffect(() => {
     if (open) {
@@ -103,7 +109,7 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
       setError('Select at least one photo status to export.');
       return;
     }
-    if (!destinationDir.trim()) {
+    if ((mode === 'copy' || mode === 'move') && !isWeb && !destinationDir.trim()) {
       setError('Choose a destination folder first.');
       return;
     }
@@ -111,11 +117,11 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
     setError(null);
     setResult(null);
     try {
-      const res = await executeExport({
+      const res = await runtime.executeExport({
         sessionId: session.id,
         mode,
         statuses,
-        destinationDir: destinationDir.trim(),
+        destinationDir: destinationDir.trim() || undefined,
         structure,
         includeCompanionRaw: includeRaw,
       });
@@ -148,16 +154,30 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
   };
 
   const handleBrowseDestination = async () => {
-    if (desktopBridge) {
-      const dir = await desktopBridge.selectFolder({
-        title: 'Choose destination folder',
+    if (runtime.pickExportDestination) {
+      const dir = await runtime.pickExportDestination({
         defaultPath: destinationDir.trim() || session.folderPath,
       });
       if (dir) setDestinationDir(dir);
       return;
     }
-    setPickerOpen(true);
+    if (capabilities.canBrowseServerFs) {
+      setPickerOpen(true);
+    }
   };
+
+  const tabMeta: Record<ExportMode, { label: string; Icon: typeof FolderInput }> = {
+    copy: { label: 'Copy files', Icon: FolderInput },
+    move: { label: 'Move files', Icon: FolderOutput },
+    zip: { label: 'Download ZIP', Icon: FileArchive },
+    list: { label: 'Filename list', Icon: FileText },
+  };
+  const gridClass =
+    supportedModes.length === 2
+      ? 'grid-cols-2'
+      : supportedModes.length === 4
+        ? 'grid-cols-4'
+        : 'grid-cols-3';
 
   return (
     <>
@@ -229,19 +249,14 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
 
             {/* Export mode tabs */}
             <div
-              className="grid grid-cols-3 gap-1 rounded-xl border p-1"
+              className={`grid ${gridClass} gap-1 rounded-xl border p-1`}
               style={{
                 borderColor: 'var(--border-subtle)',
                 backgroundColor: 'var(--bg-canvas)',
               }}
             >
-              {(
-                [
-                  { id: 'copy', label: 'Copy files', Icon: FolderInput },
-                  { id: 'move', label: 'Move files', Icon: FolderOutput },
-                  { id: 'list', label: 'Filename list', Icon: FileText },
-                ] as const
-              ).map(({ id, label, Icon }) => {
+              {supportedModes.map((id) => {
+                const { label, Icon } = tabMeta[id];
                 const active = mode === id;
                 return (
                   <button
@@ -261,42 +276,56 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
               })}
             </div>
 
-            {/* Copy / Move options */}
-            {(mode === 'copy' || mode === 'move') && (
+            {isWeb && !supportedModes.includes('copy') && (
+              <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                Direct folder copy requires Chrome, Edge, or Brave (File System Access API). Use Download ZIP or Filename list to export your picks.
+              </p>
+            )}
+
+            {/* Copy / Move / ZIP options */}
+            {(mode === 'copy' || mode === 'move' || mode === 'zip') && (
               <div className="space-y-4">
-                <div>
-                  <label
-                    className="mb-1.5 block text-xs font-medium"
-                    style={{ color: 'var(--ink-secondary)' }}
-                  >
-                    Destination folder
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={destinationDir}
-                      onChange={(e) => setDestinationDir(e.target.value)}
-                      placeholder="Choose where to place picked photos…"
-                      className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm"
-                      style={{
-                        borderColor: 'var(--border-subtle)',
-                        backgroundColor: 'var(--bg-canvas)',
-                        color: 'var(--ink-primary)',
-                      }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleBrowseDestination()}
-                      className="shrink-0 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-[var(--bg-elevated)]"
-                      style={{
-                        borderColor: 'var(--border-strong)',
-                        color: 'var(--ink-primary)',
-                      }}
+                {(mode === 'copy' || mode === 'move') && (
+                  <div>
+                    <label
+                      className="mb-1.5 block text-xs font-medium"
+                      style={{ color: 'var(--ink-secondary)' }}
                     >
-                      Browse
-                    </button>
+                      Destination folder
+                    </label>
+                    {isWeb ? (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs" style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-canvas)', color: 'var(--ink-secondary)' }}>
+                        <span>You will be prompted to pick a destination folder when copying starts.</span>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={destinationDir}
+                          onChange={(e) => setDestinationDir(e.target.value)}
+                          placeholder="Choose where to place picked photos…"
+                          className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm"
+                          style={{
+                            borderColor: 'var(--border-subtle)',
+                            backgroundColor: 'var(--bg-canvas)',
+                            color: 'var(--ink-primary)',
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleBrowseDestination()}
+                          className="shrink-0 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-[var(--bg-elevated)]"
+                          style={{
+                            borderColor: 'var(--border-strong)',
+                            color: 'var(--ink-primary)',
+                          }}
+                        >
+                          Browse
+                        </button>
+                      </div>
+                    )}
                   </div>
-                </div>
+                )}
 
                 {session.subfolders.length > 1 && (
                   <div>
@@ -331,7 +360,7 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
                       checked={includeRaw}
                       onChange={(e) => setIncludeRaw(e.target.checked)}
                     />
-                    Also {mode} companion RAW files ({rawCount})
+                    Also {mode === 'zip' ? 'include' : mode} companion RAW files ({rawCount})
                   </label>
                 )}
 
@@ -417,18 +446,26 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
                 }}
               >
                 <div>
-                  {mode === 'copy' ? 'Copied' : 'Moved'} {result.count}{' '}
-                  {result.count === 1 ? 'photo' : 'photos'}
-                  {result.rawCount > 0 ? ` and ${result.rawCount} RAW files` : ''} to{' '}
-                  {result.destinationDir}.
+                  {mode === 'copy'
+                    ? 'Copied'
+                    : mode === 'zip'
+                      ? 'Exported'
+                      : 'Moved'}{' '}
+                  {result.count} {result.count === 1 ? 'photo' : 'photos'}
+                  {result.rawCount > 0 ? ` and ${result.rawCount} RAW files` : ''}
+                  {mode === 'zip'
+                    ? ` to ${result.filename ?? 'ZIP archive'}.`
+                    : result.destinationDir
+                      ? ` to ${result.destinationDir}.`
+                      : '.'}
                   {result.errors.length > 0 && (
-                    <p className="mt-1 opacity-90">{result.errors.length} errors occurred.</p>
+                    <p className="mt-1 opacity-90">{result.errors.join(' · ')}</p>
                   )}
                 </div>
-                {desktopBridge && result.destinationDir && (
+                {capabilities.canRevealFolder && runtime.revealFolder && result.destinationDir && (
                   <button
                     type="button"
-                    onClick={() => void desktopBridge.revealFolder(result.destinationDir!)}
+                    onClick={() => void runtime.revealFolder!(result.destinationDir!)}
                     className="flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium hover:opacity-80"
                     style={{
                       borderColor: 'currentColor',
@@ -501,24 +538,28 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
                 {running && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {mode === 'copy'
                   ? `Copy ${matchingPhotos.length} picks`
-                  : `Move ${matchingPhotos.length} picks`}
+                  : mode === 'zip'
+                    ? `Download ZIP (${matchingPhotos.length})`
+                    : `Move ${matchingPhotos.length} picks`}
               </button>
             )}
           </div>
         </div>
       </div>
 
-      <FolderBrowserModal
-        open={pickerOpen}
-        title="Choose destination folder"
-        initialPath={session.folderPath}
-        selectLabel="Use this folder"
-        onSelect={(dir) => {
-          setDestinationDir(dir);
-          setPickerOpen(false);
-        }}
-        onClose={() => setPickerOpen(false)}
-      />
+      {capabilities.canBrowseServerFs && (
+        <FolderBrowserModal
+          open={pickerOpen}
+          title="Choose destination folder"
+          initialPath={session.folderPath}
+          selectLabel="Use this folder"
+          onSelect={(dir) => {
+            setDestinationDir(dir);
+            setPickerOpen(false);
+          }}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
     </>
   );
 }

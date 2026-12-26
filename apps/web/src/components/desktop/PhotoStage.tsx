@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns2,
+  FileImage,
   HelpCircle,
   Info,
   Layers,
@@ -26,7 +27,7 @@ import {
   type TriageStatus,
   type ZoomState,
 } from '@pickloupe/shared';
-import { photoUrl } from '../../api';
+import { useRuntime } from '../../runtime/RuntimeContext';
 import { useProgressivePhoto } from '../../hooks/useProgressivePhoto';
 import type { TriageFlash } from '../../hooks/usePickloupeSocket';
 import { ZoomControls } from './ZoomControls';
@@ -87,6 +88,7 @@ export function PhotoStage({
   onCompareBurst,
   onClearFilter,
 }: PhotoStageProps) {
+  const runtime = useRuntime();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
   const [naturalSize, setNaturalSize] = useState<{ id: string; w: number; h: number } | null>(null);
@@ -96,7 +98,7 @@ export function PhotoStage({
   const dragRef = useRef<{ startX: number; startY: number; startZoom: ZoomState } | null>(null);
 
   const zoomed = isZoomed(zoom);
-  const { src: imageSrc } = useProgressivePhoto(
+  const { src: imageSrc, status: imageStatus, error: imageError } = useProgressivePhoto(
     sessionId,
     photo?.id ?? null,
     zoom.scale > 1.25
@@ -182,11 +184,11 @@ export function PhotoStage({
   }, [photo?.id]);
 
   useEffect(() => {
+    if (!runtime.preloadPhoto) return;
     for (const p of preloadPhotos) {
-      const img = new Image();
-      img.src = photoUrl(sessionId, p.id, 'preview');
+      runtime.preloadPhoto(sessionId, p.id, 'preview');
     }
-  }, [sessionId, preloadPhotos]);
+  }, [runtime, sessionId, preloadPhotos]);
 
   if (!photo) {
     return (
@@ -436,7 +438,25 @@ export function PhotoStage({
             setIsDragging(false);
           }}
         >
-          {imageSrc && (
+          {imageStatus === 'unsupported' ? (
+            <div
+              className="flex max-w-sm flex-col items-center gap-2 rounded-2xl border px-6 py-8 text-center"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--ink-secondary)',
+              }}
+            >
+              <FileImage className="h-10 w-10 opacity-50" />
+              <p className="text-sm font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                Preview not supported in this browser
+              </p>
+              <p className="text-xs leading-relaxed">
+                {imageError ||
+                  `${photo.extension.replace('.', '').toUpperCase() || 'This format'} cannot be decoded locally here. You can still triage and export the original file.`}
+              </p>
+            </div>
+          ) : imageSrc && (
             <div
               className="relative flex shrink-0 items-center justify-center"
               style={

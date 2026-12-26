@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Loader2, RefreshCw, Smartphone, X } from 'lucide-react';
 import type { PairingInfo } from '@pickloupe/shared';
-import { fetchPairing, regeneratePairing, selectPairingIp } from '../../api';
+import { useRuntime } from '../../runtime/RuntimeContext';
 
 interface PairingModalProps {
   open: boolean;
@@ -10,6 +10,8 @@ interface PairingModalProps {
 }
 
 export function PairingModal({ open, phoneConnected, onClose }: PairingModalProps) {
+  const runtime = useRuntime();
+  const isWebRtc = runtime.capabilities.pairingTransport === 'webrtc';
   const [info, setInfo] = useState<PairingInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -19,11 +21,18 @@ export function PairingModal({ open, phoneConnected, onClose }: PairingModalProp
     if (!open) return;
     setLoading(true);
     setError(null);
-    fetchPairing()
+    const unsub = runtime.subscribePairing?.((next) => {
+      if (next) setInfo(next);
+    });
+    runtime
+      .fetchPairing()
       .then((res) => setInfo(res))
       .catch((err) => setError((err as Error).message))
       .finally(() => setLoading(false));
-  }, [open]);
+    return () => {
+      unsub?.();
+    };
+  }, [open, runtime]);
 
   if (!open) return null;
 
@@ -36,8 +45,9 @@ export function PairingModal({ open, phoneConnected, onClose }: PairingModalProp
 
   const handleRegenerate = async () => {
     setLoading(true);
+    setError(null);
     try {
-      const next = await regeneratePairing();
+      const next = await runtime.regeneratePairing();
       setInfo(next);
     } catch (err) {
       setError((err as Error).message);
@@ -47,9 +57,10 @@ export function PairingModal({ open, phoneConnected, onClose }: PairingModalProp
   };
 
   const handleIpChange = async (ip: string) => {
+    if (!runtime.selectPairingIp) return;
     setLoading(true);
     try {
-      const next = await selectPairingIp(ip);
+      const next = await runtime.selectPairingIp(ip);
       setInfo(next);
     } catch (err) {
       setError((err as Error).message);
@@ -57,6 +68,31 @@ export function PairingModal({ open, phoneConnected, onClose }: PairingModalProp
       setLoading(false);
     }
   };
+
+  const phaseLabel = (() => {
+    if (phoneConnected || info?.connectionPhase === 'connected') {
+      return 'Phone connected and synced';
+    }
+    if (info?.connectionPhase === 'connecting') {
+      return 'Establishing direct peer-to-peer connection…';
+    }
+    if (info?.connectionPhase === 'failed') {
+      return info.error || 'Direct connection failed (network may block STUN P2P)';
+    }
+    if (info?.connectionPhase === 'expired') {
+      return 'Pairing room expired — generate a new QR code';
+    }
+    return 'Waiting for phone to scan…';
+  })();
+
+  const phaseColor =
+    phoneConnected || info?.connectionPhase === 'connected'
+      ? 'var(--keep)'
+      : info?.connectionPhase === 'failed' || info?.connectionPhase === 'expired'
+        ? 'var(--reject)'
+        : info?.connectionPhase === 'connecting'
+          ? 'var(--maybe)'
+          : 'var(--ink-muted)';
 
   return (
     <div
@@ -90,23 +126,40 @@ export function PairingModal({ open, phoneConnected, onClose }: PairingModalProp
         </div>
 
         <p className="mb-4 text-sm" style={{ color: 'var(--ink-secondary)' }}>
-          Scan this QR code with your phone camera on the same Wi-Fi network. No app install needed.
+          {isWebRtc
+            ? 'Scan this QR code with your phone to connect directly peer-to-peer. Photos and decisions never touch the cloud.'
+            : 'Scan this QR code with your phone camera on the same Wi-Fi network. No app install needed.'}
         </p>
 
         {/* Live connection status */}
         <div
           className="mb-4 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium"
           style={{
-            borderColor: phoneConnected ? 'var(--keep)' : 'var(--border-subtle)',
-            backgroundColor: phoneConnected ? 'var(--keep-bg)' : 'var(--bg-canvas)',
-            color: phoneConnected ? 'var(--keep)' : 'var(--ink-secondary)',
+            borderColor:
+              phoneConnected || info?.connectionPhase === 'connected'
+                ? 'var(--keep)'
+                : info?.connectionPhase === 'failed' || info?.connectionPhase === 'expired'
+                  ? 'var(--reject)'
+                  : 'var(--border-subtle)',
+            backgroundColor:
+              phoneConnected || info?.connectionPhase === 'connected'
+                ? 'var(--keep-bg)'
+                : info?.connectionPhase === 'failed' || info?.connectionPhase === 'expired'
+                  ? 'var(--reject-bg)'
+                  : 'var(--bg-canvas)',
+            color:
+              phoneConnected || info?.connectionPhase === 'connected'
+                ? 'var(--keep)'
+                : info?.connectionPhase === 'failed' || info?.connectionPhase === 'expired'
+                  ? 'var(--reject)'
+                  : 'var(--ink-secondary)',
           }}
         >
           <span
-            className="h-2 w-2 rounded-full"
-            style={{ backgroundColor: phoneConnected ? 'var(--keep)' : 'var(--ink-muted)' }}
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ backgroundColor: phaseColor }}
           />
-          {phoneConnected ? 'Phone connected and synced' : 'Waiting for phone to scan…'}
+          <span>{phaseLabel}</span>
         </div>
 
         {loading && !info && (
@@ -127,7 +180,7 @@ export function PairingModal({ open, phoneConnected, onClose }: PairingModalProp
               <img src={info.qrDataUrl} alt="Phone pairing QR code" className="h-52 w-52" />
             </div>
 
-            {info.candidateIps.length > 1 && (
+            {!isWebRtc && info.candidateIps.length > 1 && runtime.selectPairingIp && (
               <div className="mb-3">
                 <label
                   className="mb-1 block text-xs font-medium"
@@ -174,6 +227,12 @@ export function PairingModal({ open, phoneConnected, onClose }: PairingModalProp
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
             </div>
+
+            {isWebRtc && info.expiresAt && (
+              <p className="mb-3 text-center text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                QR expires at {new Date(info.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · STUN-only P2P (no TURN relay)
+              </p>
+            )}
 
             <button
               type="button"

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowRight, FolderOpen, Loader2, Moon, Settings, Sun, Trash2 } from 'lucide-react';
 import type { SessionSummary } from '@pickloupe/shared';
-import { getDesktopBridge } from '../../desktopBridge';
+import { useRuntime } from '../../runtime/RuntimeContext';
 import { FolderBrowserModal } from './FolderBrowserModal';
 
 interface LauncherViewProps {
@@ -12,6 +12,8 @@ interface LauncherViewProps {
   onToggleTheme: () => void;
   onOpenSettings: () => void;
   onOpenFolder: (folderPath: string) => void;
+  onPickNativeFolder?: () => void;
+  onOpenFilesFromInput?: (files: FileList) => void;
   onDeleteSession: (id: string) => void;
 }
 
@@ -23,19 +25,28 @@ export function LauncherView({
   onToggleTheme,
   onOpenSettings,
   onOpenFolder,
+  onPickNativeFolder,
+  onOpenFilesFromInput,
   onDeleteSession,
 }: LauncherViewProps) {
+  const runtime = useRuntime();
+  const { capabilities } = runtime;
   const [browserOpen, setBrowserOpen] = useState(false);
   const [pathInput, setPathInput] = useState('');
+  const dirInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleChooseFolder = async () => {
-    const bridge = getDesktopBridge();
-    if (bridge) {
-      const dir = await bridge.selectFolder({ title: 'Choose photo folder' });
-      if (dir) onOpenFolder(dir);
+    if (capabilities.canPickNativeFolder && onPickNativeFolder) {
+      onPickNativeFolder();
       return;
     }
-    setBrowserOpen(true);
+    if (capabilities.runtime === 'web' && capabilities.fsMode === 'webkitdirectory') {
+      dirInputRef.current?.click();
+      return;
+    }
+    if (capabilities.canBrowseServerFs) {
+      setBrowserOpen(true);
+    }
   };
 
   return (
@@ -92,10 +103,11 @@ export function LauncherView({
           <h1 className="mb-3 text-4xl font-semibold tracking-tight sm:text-5xl">
             Pick your favorite photos without touching the folders.
           </h1>
-          <p className="max-w-xl text-base leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-            Open a photo folder on this computer, review shots side by side or from your phone over
-            Wi-Fi, then copy, move, or export the list when you finish.
-          </p>
+            <p className="max-w-xl text-base leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+              {capabilities.runtime === 'web'
+                ? 'Open a local photo folder directly in your browser — nothing is uploaded. Review shots side by side or from your phone, then copy, download a ZIP, or export the filename list.'
+                : 'Open a photo folder on this computer, review shots side by side or from your phone over Wi-Fi, then copy, move, or export the list when you finish.'}
+            </p>
         </div>
 
         {/* Primary launcher control */}
@@ -125,38 +137,60 @@ export function LauncherView({
               Choose photo folder
             </button>
 
-            <form
-              className="flex min-w-0 flex-1 gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (pathInput.trim()) onOpenFolder(pathInput.trim());
+            <input
+              ref={dirInputRef}
+              type="file"
+              multiple
+              webkitdirectory=""
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files && e.target.files.length > 0 && onOpenFilesFromInput) {
+                  onOpenFilesFromInput(e.target.files);
+                }
+                e.target.value = '';
               }}
-            >
-              <input
-                type="text"
-                value={pathInput}
-                onChange={(e) => setPathInput(e.target.value)}
-                placeholder="Or paste a folder path..."
-                className="min-w-0 flex-1 rounded-xl border px-3.5 py-2.5 text-sm"
-                style={{
-                  borderColor: 'var(--border-subtle)',
-                  backgroundColor: 'var(--bg-canvas)',
-                  color: 'var(--ink-primary)',
-                }}
-              />
-              <button
-                type="submit"
-                disabled={opening || !pathInput.trim()}
-                className="shrink-0 rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors hover:bg-[var(--bg-elevated)] disabled:opacity-40"
-                style={{
-                  borderColor: 'var(--border-strong)',
-                  color: 'var(--ink-primary)',
+            />
+
+            {capabilities.canPasteFolderPath && (
+              <form
+                className="flex min-w-0 flex-1 gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (pathInput.trim()) onOpenFolder(pathInput.trim());
                 }}
               >
-                Open
-              </button>
-            </form>
+                <input
+                  type="text"
+                  value={pathInput}
+                  onChange={(e) => setPathInput(e.target.value)}
+                  placeholder="Or paste a folder path..."
+                  className="min-w-0 flex-1 rounded-xl border px-3.5 py-2.5 text-sm"
+                  style={{
+                    borderColor: 'var(--border-subtle)',
+                    backgroundColor: 'var(--bg-canvas)',
+                    color: 'var(--ink-primary)',
+                  }}
+                />
+                <button
+                  type="submit"
+                  disabled={opening || !pathInput.trim()}
+                  className="shrink-0 rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors hover:bg-[var(--bg-elevated)] disabled:opacity-40"
+                  style={{
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--ink-primary)',
+                  }}
+                >
+                  Open
+                </button>
+              </form>
+            )}
           </div>
+
+          {capabilities.runtime === 'web' && capabilities.fsMode === 'webkitdirectory' && (
+            <p className="mt-3 text-xs" style={{ color: 'var(--ink-muted)' }}>
+              Your browser does not support the File System Access API. Folders open read-only; use ZIP or filename-list export to save picks.
+            </p>
+          )}
 
           {error && (
             <p className="mt-3 text-sm" style={{ color: 'var(--reject)' }}>
@@ -208,7 +242,9 @@ export function LauncherView({
                         </span>
                         {!s.exists && (
                           <span className="text-xs" style={{ color: 'var(--reject)' }}>
-                            Folder not found
+                            {capabilities.runtime === 'web'
+                              ? 'Re-select folder to resume'
+                              : 'Folder not found'}
                           </span>
                         )}
                       </div>
@@ -232,7 +268,7 @@ export function LauncherView({
                       <button
                         type="button"
                         disabled={!s.exists || opening}
-                        onClick={() => onOpenFolder(s.folderPath)}
+                        onClick={() => onOpenFolder(capabilities.runtime === 'web' ? s.id : s.folderPath)}
                         className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-[var(--bg-elevated)] disabled:opacity-40"
                         style={{
                           borderColor: 'var(--border-strong)',
@@ -260,16 +296,18 @@ export function LauncherView({
         )}
       </main>
 
-      <FolderBrowserModal
-        open={browserOpen}
-        title="Choose photo folder"
-        selectLabel="Open shoot"
-        onSelect={(dir) => {
-          setBrowserOpen(false);
-          onOpenFolder(dir);
-        }}
-        onClose={() => setBrowserOpen(false)}
-      />
+      {capabilities.canBrowseServerFs && (
+        <FolderBrowserModal
+          open={browserOpen}
+          title="Choose photo folder"
+          selectLabel="Open shoot"
+          onSelect={(dir) => {
+            setBrowserOpen(false);
+            onOpenFolder(dir);
+          }}
+          onClose={() => setBrowserOpen(false)}
+        />
+      )}
     </div>
   );
 }

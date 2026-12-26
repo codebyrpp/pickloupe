@@ -169,9 +169,23 @@ export interface ActiveViewState {
   canUndo: boolean;
 }
 
-export type ExportMode = 'copy' | 'move' | 'list';
+export type ExportMode = 'copy' | 'move' | 'zip' | 'list';
 export type ExportStructure = 'flat' | 'preserve';
 export type ListFormat = 'txt' | 'csv';
+export type ImageSize = 'thumb' | 'preview' | 'full';
+
+export interface RuntimeCapabilities {
+  runtime: 'server' | 'web';
+  canPickNativeFolder: boolean;
+  canBrowseServerFs: boolean;
+  canPasteFolderPath: boolean;
+  canRevealFolder: boolean;
+  supportedExportModes: ExportMode[];
+  supportsClustering: boolean;
+  supportsSettings: boolean;
+  pairingTransport: 'lan-ws' | 'webrtc';
+  fsMode?: 'server' | 'fsaa' | 'webkitdirectory';
+}
 
 export interface ExportRequest {
   sessionId: string;
@@ -195,6 +209,14 @@ export interface ExportResult {
   errors: string[];
 }
 
+export type PairingConnectionPhase =
+  | 'idle'
+  | 'waiting'
+  | 'connecting'
+  | 'connected'
+  | 'failed'
+  | 'expired';
+
 export interface PairingInfo {
   token: string;
   lanIp: string;
@@ -203,6 +225,11 @@ export interface PairingInfo {
   remoteUrl: string;
   qrDataUrl: string;
   phoneConnected: boolean;
+  transport?: 'lan-ws' | 'webrtc';
+  roomId?: string;
+  expiresAt?: string;
+  connectionPhase?: PairingConnectionPhase;
+  error?: string;
 }
 
 export interface FsBrowseEntry {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Award, Check, ChevronLeft, ChevronRight, HelpCircle, X } from 'lucide-react';
+import { Award, Check, ChevronLeft, ChevronRight, FileImage, HelpCircle, X } from 'lucide-react';
 import {
   computeFitSize,
   DEFAULT_TOGGLE_ZOOM,
@@ -13,9 +13,39 @@ import {
   type TriageStatus,
   type ZoomState,
 } from '@pickloupe/shared';
-import { photoUrl } from '../../api';
+import { usePhotoSrc } from '../../runtime/RuntimeContext';
 import { useProgressivePhoto } from '../../hooks/useProgressivePhoto';
 import { ZoomControls } from './ZoomControls';
+
+function ClusterStripThumb({
+  sessionId,
+  photo,
+}: {
+  sessionId: string;
+  photo: PhotoItem;
+}) {
+  const thumb = usePhotoSrc(sessionId, photo.id, 'thumb');
+  if (thumb.status === 'unsupported') {
+    return (
+      <div
+        className="flex h-full w-full items-center justify-center"
+        style={{ color: 'var(--ink-muted)', backgroundColor: 'var(--bg-elevated)' }}
+      >
+        <FileImage className="h-3.5 w-3.5 opacity-60" />
+      </div>
+    );
+  }
+  if (!thumb.src) return null;
+  return (
+    <img
+      src={thumb.src}
+      alt={photo.filename}
+      loading="lazy"
+      className="h-full w-full object-cover"
+      style={{ transform: `rotate(${photo.rotation}deg)` }}
+    />
+  );
+}
 
 interface CompareStageProps {
   sessionId: string;
@@ -63,7 +93,7 @@ function CompareTile({
   const dragRef = useRef<{ startX: number; startY: number; startZoom: ZoomState } | null>(null);
 
   const zoomed = isZoomed(zoom);
-  const { src } = useProgressivePhoto(sessionId, photo.id, zoom.scale > 1.25);
+  const { src, status: imageStatus } = useProgressivePhoto(sessionId, photo.id, zoom.scale > 1.25);
 
   const activeNat = naturalSize?.id === photo.id ? naturalSize : null;
   const { fitW, fitH, swapped } = activeNat
@@ -235,7 +265,15 @@ function CompareTile({
             setIsDragging(false);
           }}
         >
-          {src && (
+          {imageStatus === 'unsupported' ? (
+            <div
+              className="flex flex-col items-center gap-1.5 p-4 text-center text-xs"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              <FileImage className="h-7 w-7 opacity-50" />
+              <span>Unsupported format ({photo.extension.replace('.', '').toUpperCase()})</span>
+            </div>
+          ) : src && (
             <div
               className="relative flex shrink-0 items-center justify-center"
               style={
@@ -522,13 +560,7 @@ export function CompareStage({
                   }}
                   title={`${cp.filename}${isVisible ? ' (visible — click to hide)' : ' (click to swap in)'}`}
                 >
-                  <img
-                    src={photoUrl(sessionId, cp.id, 'thumb')}
-                    alt={cp.filename}
-                    loading="lazy"
-                    className="h-full w-full object-cover"
-                    style={{ transform: `rotate(${cp.rotation}deg)` }}
-                  />
+                  <ClusterStripThumb sessionId={sessionId} photo={cp} />
                   {statusColor !== 'transparent' && (
                     <span
                       className="absolute inset-x-0 bottom-0 h-1"
