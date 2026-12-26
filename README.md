@@ -13,7 +13,7 @@ PickLoupe is a local photo-picking app. Open a folder on your computer, scan a Q
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=111)](https://react.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=flat-square)](./LICENSE)
 
-[Quick start](#quick-start) | [Visual tour](#visual-tour) | [Pairing your phone](#pairing-your-phone) | [Controls and shortcuts](#controls-and-shortcuts) | [Configuration](#configuration)
+[Quick start](#quick-start) | [Visual tour](#visual-tour) | [Smart grouping](#smart-grouping-optional-add-on) | [Pairing your phone](#pairing-your-phone) | [Controls and shortcuts](#controls-and-shortcuts) | [Configuration](#configuration)
 
 <br />
 
@@ -29,7 +29,7 @@ Sorting hundreds of photos from a photographer by dragging files into folders is
 
 - **Local and non-destructive.** PickLoupe reads your source folder without modifying it. It stores triage decisions and thumbnails in your OS app-data directory until you run an export.
 - **Browser-based phone remote.** Scan a QR code on the same Wi-Fi network to control the desktop viewer from Safari or Chrome. No phone app install is required.
-- **Format and burst support.** PickLoupe reads JPEG, PNG, WebP, and HEIC files. It pairs RAW and JPEG files that share a basename across CR2, CR3, NEF, ARW, DNG, RAF, ORF, and RW2 extensions, and it groups burst shots taken 3 seconds apart or less.
+- **Format, burst, and visual grouping support.** PickLoupe reads JPEG, PNG, WebP, and HEIC files, pairs companion RAW files (CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2), groups EXIF bursts taken within 3 seconds, and offers an optional local DINOv2 add-on to group visually similar retakes even when EXIF timestamps are missing.
 
 ---
 
@@ -70,7 +70,8 @@ PickLoupe includes a dark theme and a light theme that you can toggle from the t
 | Triage and filters | Mark photos as Keep, Maybe, or Reject, undo previous decisions, and filter by All, Unreviewed, Keeps, Maybes, or Rejected. |
 | Zoom and pan | Zoom continuously from 100% to 500% toward the cursor, double-click to toggle between Fit and 200%, pan by dragging or via the corner minimap, and load full-resolution images above 125%. |
 | Phone remote | Pair over LAN with a QR code, swipe to triage, or enter Zoom mode for two-finger pinch and one-finger pan mirrored onto the desktop viewer. |
-| Compare and bursts | Group burst shots taken within 3 seconds, compare up to 4 photos side by side with synced zoom and pan, and pick a winner in one click. |
+| Compare and bursts | Group burst shots taken within 3 seconds, compare up to 4 photos side by side with synced zoom and pan, page through larger groups, and keep a winner in one atomic undoable action. |
+| Smart grouping (add-on) | Optional local DINOv2 add-on (~53–68 MB) installed from Settings. Groups visually similar shots without EXIF dates, supports Strict / Balanced / Loose presets, collapsible filmstrip stacks, and automatic background or on-request execution. |
 | Formats | Decode JPEG, PNG, WebP, and HEIC images, and keep paired RAW files linked to their JPEG counterpart during export. |
 | Export | Copy selected photos to a target folder, move them out of the source folder, or export a plain-text filename list. |
 
@@ -109,6 +110,17 @@ PickLoupe binds to `http://localhost:4173`, increments the port if 4173 is in us
 
 - On Windows, double-click `start-pickloupe.bat`.
 - On macOS or Linux, double-click `start-pickloupe.command`. Run `chmod +x start-pickloupe.command` once if your system blocks execution.
+
+---
+
+## Smart grouping (optional add-on)
+
+When photographers deliver exported JPEGs with EXIF timestamps stripped, time-based burst detection cannot group retakes. PickLoupe offers an optional **Smart Grouping** add-on powered by local DINOv2 embeddings (`dinov2-with-registers-small` INT8) and Complete-Linkage clustering:
+
+- **Zero base installer bloat.** The add-on is downloaded separately from **Settings** (or the **Groups** toolbar button) and verified with SHA-256 checksums (`~53 MB` Windows x64 CPU-only, `~66 MB` macOS Apple Silicon, `~68 MB` Linux x64).
+- **100% local and non-blocking.** Inference runs in an isolated child process that yields during interactive zoom and `Move` exports, caches embeddings per session, and exits automatically after 60 seconds idle to reclaim memory.
+- **Your choice of workflow.** Open **Settings** (from the Launcher or top bar) to choose **Run automatically in background** (default) or **Run only on request**, and set your default sensitivity (**Strict**, **Balanced**, or **Loose**).
+- **Fast group culling.** Switch sensitivity presets instantaneously from cached embeddings, collapse similar shots into stacks in the filmstrip, page through groups larger than 4 in Compare mode, and keep a winner (rejecting visible tiles or the whole group) with single-step `Ctrl+Z` undo.
 
 ---
 
@@ -156,7 +168,7 @@ PickLoupe binds to `http://localhost:4173`, increments the port if 4173 is in us
 
 ## Configuration
 
-PickLoupe stores session data and thumbnail caches outside your photo folders:
+PickLoupe stores session data, settings, optional add-ons, and thumbnail/feature caches outside your photo folders:
 
 - On Windows, `%APPDATA%\pickloupe`
 - On macOS, `~/Library/Application Support/pickloupe`
@@ -168,8 +180,10 @@ Optional environment variables:
 | --- | --- | --- |
 | `PICKLOUPE_PORT` | `4173` | Server port. PickLoupe increments the port if it is already in use. |
 | `PICKLOUPE_HOST` | `0.0.0.0` | Bind address. `0.0.0.0` allows LAN phone pairing. |
-| `PICKLOUPE_DATA_DIR` | OS app-data directory | Custom directory for sessions and cached thumbnails. |
+| `PICKLOUPE_DATA_DIR` | OS app-data directory | Custom directory for sessions, settings, add-ons, and caches. |
 | `PICKLOUPE_OPEN` | `0` | Set to `1` to open the desktop viewer in your browser on start. |
+| `PICKLOUPE_CLUSTERING_ADDON_DIR` | `<dataDir>/addons/clustering` | Custom path to an unpacked clustering add-on (useful for offline or local dev testing). |
+| `PICKLOUPE_ADDON_BASE_URL` | Latest GitHub release URL | Override download base URL for the clustering add-on archives. |
 
 ---
 
@@ -180,8 +194,10 @@ pnpm dev            # Run the Fastify backend and Vite dev server with hot reloa
 pnpm typecheck      # Type-check the shared, server, web, and desktop packages
 pnpm test           # Run unit and WebSocket integration tests
 pnpm build          # Build all packages for production
-pnpm desktop:start  # Build and launch the Electron desktop app locally
-pnpm desktop:dist   # Build the desktop installer for your current OS
+pnpm desktop:start      # Build and launch the Electron desktop app locally
+pnpm desktop:dist       # Build the desktop installer for your current OS
+pnpm addon:dev-install  # Build and install the local DINOv2 clustering add-on for development
+pnpm addon:build        # Build the distributable clustering add-on archive for your current OS
 ```
 
 ---
