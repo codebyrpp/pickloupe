@@ -33,11 +33,24 @@ jobs:
       - name: Test
         run: pnpm test
 
-      - name: Build
+      - name: Build (Electron & Server)
         run: pnpm build
+
+      - name: Build (Web PWA)
+        run: pnpm build:web-pwa
+
+      - name: Verify Service Worker isolation
+        run: |
+          test ! -f apps/web/dist/sw.js
+          test ! -f apps/web/dist/manifest.webmanifest
+          test -f apps/web/dist-pwa/sw.js
+          test -f apps/web/dist-pwa/manifest.webmanifest
 
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: UI E2E tests
+      - name: UI E2E tests (Server / Electron runtime)
         run: pnpm test:e2e
+
+      - name: UI E2E tests (Web PWA & WebRTC)
+        run: pnpm test:e2e:web

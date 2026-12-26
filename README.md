@@ -190,6 +190,28 @@ Optional environment variables:
 ## Development
 
 ```bash
+pnpm install
+
+# Desktop / local Fastify server mode
+pnpm dev
+pnpm build
+pnpm typecheck
+pnpm test
+pnpm test:e2e
+
+# Standalone Web PWA mode (client-side only, outputs to apps/web/dist-pwa)
+pnpm dev:web-pwa
+pnpm build:web-pwa
+pnpm test:e2e:web
+
+# Electron packaging & verification
+pnpm desktop:pack
+pnpm desktop:verify-pack
+```
+
+See [docs/web-pwa-architecture.md](docs/web-pwa-architecture.md) for the dual-runtime architecture, browser capability matrix (including Web PWA HEIC/STUN limitations), and Cloudflare free-tier deployment guide for `https://pickloupe.pavanpitiwaduge.com`.
+
+```bash
 pnpm dev            # Run the Fastify backend and Vite dev server with hot reload
 pnpm typecheck      # Type-check the shared, server, web, and desktop packages
 pnpm test           # Run unit and WebSocket integration tests
