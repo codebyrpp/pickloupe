@@ -39,7 +39,7 @@ jobs:
       - name: Build clustering add-on
         run: pnpm addon:build
 
-      - name: Upload installer and add-on artifacts
+      - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
         with:
           name: pickloupe-${{ matrix.os }}
@@ -47,7 +47,13 @@ jobs:
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg
             apps/desktop/release/*.AppImage
-            dist/addons/*
+          if-no-files-found: warn
+
+      - name: Upload clustering add-on artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pickloupe-addon-${{ matrix.os }}
+          path: dist/addons/*
           if-no-files-found: warn
 
   release:
