@@ -91,4 +91,4 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT || 'pickloupe' }}
-        run: pnpm --filter @pickloupe/signaling exec wrangler pages deploy ../../apps/web/dist-pwa --project-name "${CF_PAGES_PROJECT:-pickloupe}" --branch main
+        run: ./apps/signaling/node_modules/.bin/wrangler pages deploy apps/web/dist-pwa --project-name "${CF_PAGES_PROJECT:-pickloupe}" --branch main
