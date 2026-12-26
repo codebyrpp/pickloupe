@@ -87,21 +87,30 @@ function verifySharpLoad(electronBin, workerPath) {
     const { createRequire } = require('node:module');
     const req = createRequire(process.argv[1]);
     const sharp = req('sharp');
-    sharp({
-      create: { width: 16, height: 16, channels: 3, background: { r: 200, g: 100, b: 50 } },
-    })
-      .jpeg()
-      .toBuffer()
-      .then((buf) => {
-        if (!Buffer.isBuffer(buf) || buf.length === 0) {
-          throw new Error('sharp produced empty JPEG buffer');
-        }
-        console.log('SHARP_OK:' + buf.length);
+    (async () => {
+      const jpegBuf = await sharp({
+        create: { width: 16, height: 16, channels: 3, background: { r: 200, g: 100, b: 50 } },
       })
-      .catch((err) => {
-        console.error(err && err.stack ? err.stack : String(err));
-        process.exit(1);
-      });
+        .jpeg()
+        .toBuffer();
+      if (!Buffer.isBuffer(jpegBuf) || jpegBuf.length === 0) {
+        throw new Error('sharp produced empty JPEG buffer');
+      }
+      const { data, info } = await sharp(jpegBuf)
+        .rotate()
+        .resize({ width: 8, height: 8, fit: 'outside', kernel: sharp.kernel.cubic })
+        .removeAlpha()
+        .toColourspace('srgb')
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      if (info.width !== 8 || info.height !== 8 || info.channels !== 3 || data.length !== 8 * 8 * 3) {
+        throw new Error('sharp decoded unexpected raw output: ' + JSON.stringify(info) + ' len=' + data.length);
+      }
+      console.log('SHARP_OK:' + jpegBuf.length + ':' + data.length);
+    })().catch((err) => {
+      console.error(err && err.stack ? err.stack : String(err));
+      process.exit(1);
+    });
   `;
 
   const res = spawnSync(electronBin, ['-e', probeScript, workerPath], {
@@ -115,7 +124,7 @@ function verifySharpLoad(electronBin, workerPath) {
       `Failed to load sharp from unpacked cluster-worker context (status=${res.status}).\nstdout: ${res.stdout}\nstderr: ${res.stderr}`
     );
   }
-  console.log(`PASS: sharp loaded and encoded JPEG via unpacked app (${res.stdout.trim()})`);
+  console.log(`PASS: sharp loaded and encoded/decoded JPEG via unpacked app (${res.stdout.trim()})`);
 }
 
 function verifyClusterWorkerIpc(electronBin, workerPath, addonDir) {

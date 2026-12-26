@@ -26,8 +26,13 @@ const serverPkg = JSON.parse(
   fs.readFileSync(path.join(repoRoot, 'apps/server/package.json'), 'utf8')
 );
 
+const isLinuxX64 = process.platform === 'linux' && process.arch === 'x64';
+const sharpSpec = isLinuxX64
+  ? 'npm:@janhapke/sharp-electron@0.35.4-electron.1'
+  : serverPkg.dependencies.sharp;
+
 const runtimeDeps = {
-  sharp: serverPkg.dependencies.sharp,
+  sharp: sharpSpec,
   'heic-convert': serverPkg.dependencies['heic-convert'],
 };
 
@@ -63,6 +68,8 @@ const hasMatchingDeps =
 
 if (!hasMatchingDeps) {
   console.log('Installing flat native runtime dependencies into apps/desktop/stage...');
+  fs.rmSync(path.join(stageDir, 'node_modules'), { recursive: true, force: true });
+  fs.rmSync(path.join(stageDir, 'package-lock.json'), { force: true });
   const isWin = process.platform === 'win32';
   const npmCmd = isWin ? 'npm.cmd' : 'npm';
   execFileSync(npmCmd, ['install', '--omit=dev', '--no-audit', '--no-fund'], {
@@ -70,6 +77,23 @@ if (!hasMatchingDeps) {
     stdio: 'inherit',
     shell: isWin,
   });
+
+  if (isLinuxX64) {
+    // Prune unused upstream Linux native binaries so the AppImage doesn't ship a second libvips-cpp.so.
+    const pruneTargets = [
+      path.join(stageDir, 'node_modules/@img/sharp-linux-x64'),
+      path.join(stageDir, 'node_modules/@img/sharp-libvips-linux-x64'),
+      path.join(stageDir, 'node_modules/sharp-upstream/node_modules/@img/sharp-linux-x64'),
+      path.join(stageDir, 'node_modules/sharp-upstream/node_modules/@img/sharp-libvips-linux-x64'),
+    ];
+    for (const target of pruneTargets) {
+      if (fs.existsSync(target)) {
+        fs.rmSync(target, { recursive: true, force: true });
+        console.log(`Pruned unused upstream binary: ${path.relative(stageDir, target)}`);
+      }
+    }
+  }
+
   fs.writeFileSync(hashFile, `${depsHash}\n`);
 } else {
   console.log('Stage runtime dependencies already up to date.');
