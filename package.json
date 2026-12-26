@@ -1,7 +1,7 @@
 {
   "name": "pickloupe",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @pickloupe/shared build && pnpm --filter @pickloupe/core build && node scripts/dev.mjs",
