@@ -94,4 +94,36 @@ describe('LocalFolderSource', () => {
     expect(items[3].burstGroupId).toBeUndefined();
     expect(items[4].burstGroupId).toBeUndefined();
   });
+
+  it('pairs RAW extensions case-insensitively and sorts naturally when timestamps tie', async () => {
+    const root = await makeTempDir();
+    await createSampleJpeg(path.join(root, 'IMG_10.JPG'), { r: 10, g: 20, b: 30 });
+    await createSampleJpeg(path.join(root, 'IMG_2.JPG'), { r: 10, g: 20, b: 30 });
+    await fs.writeFile(path.join(root, 'img_10.cr3'), 'raw');
+    await fs.writeFile(path.join(root, 'IMG_2.CR3'), 'raw');
+
+    const fixedDate = new Date('2026-10-01T12:00:00.000Z');
+    await fs.utimes(path.join(root, 'IMG_10.JPG'), fixedDate, fixedDate);
+    await fs.utimes(path.join(root, 'IMG_2.JPG'), fixedDate, fixedDate);
+
+    const source = new LocalFolderSource(root);
+    const scanned = await source.scan();
+    expect(scanned.photos.map((p) => p.filename)).toEqual(['IMG_2.JPG', 'IMG_10.JPG']);
+    expect(scanned.photos[0].companionRaw?.filename).toBe('IMG_2.CR3');
+    expect(scanned.photos[1].companionRaw?.filename).toBe('img_10.cr3');
+  });
+
+  it('flushes burst groups on missing captureMs and enforces exact window boundary', () => {
+    const base = Date.parse('2026-10-01T10:00:00.000Z');
+    const items = [
+      { id: 'a', filename: 'a.jpg', relativePath: 'a.jpg', subfolder: '', extension: '.jpg', sizeBytes: 1, mtimeMs: base, exif: { captureMs: base } },
+      { id: 'b', filename: 'b.jpg', relativePath: 'b.jpg', subfolder: '', extension: '.jpg', sizeBytes: 1, mtimeMs: base, exif: {} },
+      { id: 'c', filename: 'c.jpg', relativePath: 'c.jpg', subfolder: '', extension: '.jpg', sizeBytes: 1, mtimeMs: base, exif: { captureMs: base + 1000 } },
+      { id: 'd', filename: 'd.jpg', relativePath: 'd.jpg', subfolder: '', extension: '.jpg', sizeBytes: 1, mtimeMs: base, exif: { captureMs: base + 4000 } },
+      { id: 'e', filename: 'e.jpg', relativePath: 'e.jpg', subfolder: '', extension: '.jpg', sizeBytes: 1, mtimeMs: base, exif: { captureMs: base + 7001 } },
+    ];
+    const groups = detectBurstGroups(items, 3000);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].photoIds).toEqual(['c', 'd']);
+  });
 });

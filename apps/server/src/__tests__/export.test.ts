@@ -155,4 +155,37 @@ describe('exportService', () => {
     expect(lines[0]).toBe('filename,relative_path,subfolder,status,companion_raw');
     expect(lines).toHaveLength(3);
   });
+
+  it('escapes CSV cells with commas/quotes/newlines and slugs export filename', async () => {
+    const { source, session } = await buildShoot();
+    session.name = 'Wedding / Day #1!';
+    session.photos[0] = {
+      ...session.photos[0],
+      filename: 'shot, "best"\n1.jpg',
+      relativePath: 'Day1/shot, "best"\n1.jpg',
+      status: 'keep',
+    };
+
+    const res = await runExport(session, source, {
+      sessionId: session.id,
+      mode: 'list',
+      statuses: ['keep'],
+      listFormat: 'csv',
+    });
+
+    expect(res.filename).toBe('Wedding_Day_1_picks.csv');
+    expect(res.listContent).toContain('"shot, ""best""\n1.jpg"');
+  });
+
+  it('rejects move export when destination equals source folder', async () => {
+    const { root, source, session } = await buildShoot();
+    await expect(
+      runExport(session, source, {
+        sessionId: session.id,
+        mode: 'move',
+        statuses: ['keep'],
+        destinationDir: root,
+      })
+    ).rejects.toThrow(/cannot be the same/i);
+  });
 });

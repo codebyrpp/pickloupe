@@ -1,10 +1,6 @@
-import type { BurstGroup, PhotoItem } from '@pickloupe/shared';
+import type { ScannedShoot } from '@pickloupe/core';
 
-export interface ScannedShoot {
-  photos: Omit<PhotoItem, 'status' | 'rotation'>[];
-  subfolders: string[];
-  burstGroups: BurstGroup[];
-}
+export type { ScannedShoot };
 
 export interface PhotoSource {
   readonly kind: 'local' | 'cloud';

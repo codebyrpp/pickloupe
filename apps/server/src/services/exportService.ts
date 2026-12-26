@@ -1,20 +1,15 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import type {
-  ExportRequest,
-  ExportResult,
-  ListFormat,
-  PhotoItem,
-  SessionData,
-} from '@pickloupe/shared';
+import {
+  buildFilenameList,
+  buildListExportResult,
+  resolveUniqueStemSync,
+  selectPhotosForExport,
+} from '@pickloupe/core';
+import type { ExportRequest, ExportResult, SessionData } from '@pickloupe/shared';
 import type { PhotoSource } from '../sources/types.js';
 
-function escapeCsvCell(value: string): string {
-  if (/[",\r\n]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
-}
+export { buildFilenameList };
 
 async function fileExists(filePath: string): Promise<boolean> {
   try {
@@ -39,48 +34,27 @@ async function moveFileSafe(src: string, dest: string): Promise<void> {
   }
 }
 
-async function resolveUniqueStem(
+async function resolveUniqueStemOnDisk(
   destDir: string,
   filename: string,
   rawExt?: string
 ): Promise<{ mainName: string; rawName?: string }> {
+  const taken = new Set<string>();
   const ext = path.extname(filename);
   const stem = filename.slice(0, filename.length - ext.length);
 
   let attempt = 0;
   while (true) {
     const suffix = attempt === 0 ? '' : `_${attempt}`;
-    const mainName = `${stem}${suffix}${ext}`;
-    const rawName = rawExt ? `${stem}${suffix}${rawExt}` : undefined;
-    const mainTaken = await fileExists(path.join(destDir, mainName));
-    const rawTaken = rawName ? await fileExists(path.join(destDir, rawName)) : false;
+    const candidateMain = `${stem}${suffix}${ext}`;
+    const candidateRaw = rawExt ? `${stem}${suffix}${rawExt}` : undefined;
+    const mainTaken = await fileExists(path.join(destDir, candidateMain));
+    const rawTaken = candidateRaw ? await fileExists(path.join(destDir, candidateRaw)) : false;
     if (!mainTaken && !rawTaken) {
-      return { mainName, rawName };
+      return resolveUniqueStemSync(taken, '', candidateMain, rawExt);
     }
     attempt += 1;
   }
-}
-
-export function buildFilenameList(
-  photos: PhotoItem[],
-  format: ListFormat,
-  useRelativePath: boolean
-): string {
-  if (format === 'csv') {
-    const header = 'filename,relative_path,subfolder,status,companion_raw';
-    const rows = photos.map((p) =>
-      [
-        escapeCsvCell(p.filename),
-        escapeCsvCell(p.relativePath),
-        escapeCsvCell(p.subfolder),
-        escapeCsvCell(p.status),
-        escapeCsvCell(p.companionRaw?.relativePath ?? ''),
-      ].join(',')
-    );
-    return [header, ...rows].join('\n');
-  }
-
-  return photos.map((p) => (useRelativePath ? p.relativePath : p.filename)).join('\n');
 }
 
 export async function runExport(
@@ -88,24 +62,15 @@ export async function runExport(
   source: PhotoSource,
   request: ExportRequest
 ): Promise<ExportResult> {
-  const allowedStatuses = new Set(request.statuses);
-  const selected = session.photos.filter((p) => allowedStatuses.has(p.status));
-
   if (request.mode === 'list') {
-    const format: ListFormat = request.listFormat ?? 'txt';
-    const content = buildFilenameList(selected, format, Boolean(request.useRelativePath));
-    const safeName = session.name.replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'pickloupe';
-    const rawCount = selected.filter((p) => Boolean(p.companionRaw)).length;
-    return {
-      mode: 'list',
-      count: selected.length,
-      rawCount,
-      listFormat: format,
-      listContent: content,
-      filename: `${safeName}_picks.${format}`,
-      errors: [],
-    };
+    return buildListExportResult(session, request);
   }
+
+  if (request.mode !== 'copy' && request.mode !== 'move') {
+    throw new Error(`Export mode "${request.mode}" is not supported by the desktop server.`);
+  }
+
+  const selected = selectPhotosForExport(session.photos, request.statuses);
 
   if (!request.destinationDir || request.destinationDir.trim().length === 0) {
     throw new Error('Destination folder is required for copy or move export.');
@@ -117,7 +82,9 @@ export async function runExport(
   const normSource = process.platform === 'win32' ? sourceRoot.toLowerCase() : sourceRoot;
 
   if (request.mode === 'move' && normDest === normSource) {
-    throw new Error('Destination folder cannot be the same as the source folder when moving files.');
+    throw new Error(
+      'Destination folder cannot be the same as the source folder when moving files.'
+    );
   }
 
   await fs.mkdir(destRoot, { recursive: true });
@@ -137,8 +104,13 @@ export async function runExport(
 
       await fs.mkdir(targetSubdir, { recursive: true });
 
-      const rawExt = includeRaw && photo.companionRaw ? path.extname(photo.companionRaw.filename) : undefined;
-      const { mainName, rawName } = await resolveUniqueStem(targetSubdir, photo.filename, rawExt);
+      const rawExt =
+        includeRaw && photo.companionRaw ? path.extname(photo.companionRaw.filename) : undefined;
+      const { mainName, rawName } = await resolveUniqueStemOnDisk(
+        targetSubdir,
+        photo.filename,
+        rawExt
+      );
 
       const srcMain = source.resolveAbsolutePath(photo.relativePath);
       const destMain = path.join(targetSubdir, mainName);
