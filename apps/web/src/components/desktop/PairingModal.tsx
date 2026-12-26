@@ -74,13 +74,13 @@ export function PairingModal({ open, phoneConnected, onClose }: PairingModalProp
       return 'Phone connected and synced';
     }
     if (info?.connectionPhase === 'connecting') {
-      return 'Establishing direct peer-to-peer connection…';
+      return 'Connecting directly to your phone…';
     }
     if (info?.connectionPhase === 'failed') {
-      return info.error || 'Direct connection failed (network may block STUN P2P)';
+      return info.error || "Couldn't connect directly — this network may block device-to-device connections";
     }
     if (info?.connectionPhase === 'expired') {
-      return 'Pairing room expired — generate a new QR code';
+      return 'QR code expired — generate a new one';
     }
     return 'Waiting for phone to scan…';
   })();
@@ -127,7 +127,7 @@ export function PairingModal({ open, phoneConnected, onClose }: PairingModalProp
 
         <p className="mb-4 text-sm" style={{ color: 'var(--ink-secondary)' }}>
           {isWebRtc
-            ? 'Scan this QR code with your phone to connect directly peer-to-peer. Photos and decisions never touch the cloud.'
+            ? 'Scan this QR code with your phone to connect directly. Your photos and picks stay on your devices and never touch the cloud.'
             : 'Scan this QR code with your phone camera on the same Wi-Fi network. No app install needed.'}
         </p>
 
@@ -186,7 +186,7 @@ export function PairingModal({ open, phoneConnected, onClose }: PairingModalProp
                   className="mb-1 block text-xs font-medium"
                   style={{ color: 'var(--ink-secondary)' }}
                 >
-                  Network adapter IP
+                  Wi-Fi network address
                 </label>
                 <select
                   value={info.lanIp}
@@ -230,7 +230,7 @@ export function PairingModal({ open, phoneConnected, onClose }: PairingModalProp
 
             {isWebRtc && info.expiresAt && (
               <p className="mb-3 text-center text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                QR expires at {new Date(info.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · STUN-only P2P (no TURN relay)
+                QR expires at {new Date(info.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · Direct connection (nothing is stored in the cloud)
               </p>
             )}
 

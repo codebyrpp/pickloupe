@@ -80,7 +80,7 @@ export async function executeBrowserExport(
     const picker = options?.pickDestinationDir ?? pickWriteDirectory;
     if (!options?.pickDestinationDir && !supportsFsaaDirectoryPicker()) {
       throw new Error(
-        'Direct folder copy requires a browser with File System Access API support (Chrome, Edge, or Brave). Use Download ZIP instead.'
+        'Copying directly to a folder requires Chrome, Edge, or Brave. Use Download ZIP instead.'
       );
     }
     const destRoot = await picker();

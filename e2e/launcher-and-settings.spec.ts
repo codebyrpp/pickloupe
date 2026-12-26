@@ -6,6 +6,8 @@ test.describe('Launcher, theme, and settings', () => {
       page.getByRole('heading', { name: /Pick your favorite photos/i })
     ).toBeVisible();
     await expect(page.getByPlaceholder('Or paste a folder path...')).toBeVisible();
+    await expect(page.getByRole('link', { name: /GitHub/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Get desktop app/i })).toBeHidden();
 
     await page.getByRole('button', { name: 'Switch to light theme' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');

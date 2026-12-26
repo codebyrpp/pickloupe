@@ -278,7 +278,7 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
 
             {isWeb && !supportedModes.includes('copy') && (
               <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                Direct folder copy requires Chrome, Edge, or Brave (File System Access API). Use Download ZIP or Filename list to export your picks.
+                Copying directly to a folder works in Chrome, Edge, or Brave. In this browser, use Download ZIP or Filename list to save your picks.
               </p>
             )}
 
@@ -399,7 +399,7 @@ export function ExportModal({ open, session, onClose }: ExportModalProps) {
                         checked={listFormat === 'csv'}
                         onChange={() => setListFormat('csv')}
                       />
-                      CSV (.csv)
+                      Spreadsheet (.csv)
                     </label>
                   </div>
 

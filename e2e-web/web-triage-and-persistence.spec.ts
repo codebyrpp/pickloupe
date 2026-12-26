@@ -5,7 +5,23 @@ test.describe('Web PWA triage, EXIF bursts, HEIC placeholder, and persistence', 
     page,
     webEnv,
   }) => {
+    // Launcher header shows GitHub link and friendly desktop app callout
+    await expect(page.getByRole('link', { name: /GitHub/i })).toHaveAttribute(
+      'href',
+      'https://github.com/codebyrpp/pickloupe'
+    );
+    await expect(page.getByRole('link', { name: /Get desktop app/i })).toHaveAttribute(
+      'href',
+      'https://github.com/codebyrpp/pickloupe/releases/latest'
+    );
+
     await openFolderViaWebkitInput(page, webEnv.photosDir);
+
+    // TopBar keeps the GitHub link visible inside an active shoot
+    await expect(page.getByRole('link', { name: /GitHub/i })).toHaveAttribute(
+      'href',
+      'https://github.com/codebyrpp/pickloupe'
+    );
 
     // DINOv2 Smart Grouping button is absent in Web PWA
     await expect(page.getByTitle(/Smart visual grouping/i)).toBeHidden();

@@ -453,7 +453,7 @@ export function PhotoStage({
               </p>
               <p className="text-xs leading-relaxed">
                 {imageError ||
-                  `${photo.extension.replace('.', '').toUpperCase() || 'This format'} cannot be decoded locally here. You can still triage and export the original file.`}
+                  `${photo.extension.replace('.', '').toUpperCase() || 'This photo format'} can't be previewed in this browser. You can still pick and export the original file.`}
               </p>
             </div>
           ) : imageSrc && (

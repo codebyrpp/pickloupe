@@ -296,7 +296,7 @@ export function PhoneRemote() {
         <WifiOff className="mb-4 h-10 w-10" style={{ color: 'var(--reject)' }} />
         <h1 className="mb-2 text-lg font-semibold">Direct connection failed</h1>
         <p className="mb-5 max-w-xs text-sm" style={{ color: 'var(--ink-secondary)' }}>
-          Your network may be blocking direct STUN peer-to-peer connections. Try the same Wi-Fi network or use PickLoupe Desktop.
+          This network may be blocking direct connections between your devices. Try joining the same Wi-Fi network, or use the PickLoupe desktop app.
         </p>
         <button
           type="button"

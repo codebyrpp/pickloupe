@@ -14,7 +14,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  CLUSTER_SENSITIVITY_THRESHOLDS,
   type ActiveViewState,
   type ClusteringRunMode,
   type ClusterSensitivity,
@@ -22,6 +21,7 @@ import {
   type SessionData,
 } from '@pickloupe/shared';
 import { useRuntime } from '../../runtime/RuntimeContext';
+import { GITHUB_REPO_URL, GitHubIcon } from './GitHubIcon';
 
 interface TopBarProps {
   session: SessionData;
@@ -296,7 +296,7 @@ export function TopBar({
                     ? 'var(--accent-warm)'
                     : 'var(--ink-primary)',
               }}
-              title="Smart visual grouping (DINOv2)"
+              title="Smart visual grouping"
             >
               <Layers className="h-3.5 w-3.5" />
               <span className="hidden md:inline">{groupsLabel}</span>
@@ -314,7 +314,7 @@ export function TopBar({
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-xs font-semibold">Smart Grouping</span>
                   <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                    Local DINOv2
+                    On this computer
                   </span>
                 </div>
 
@@ -339,7 +339,7 @@ export function TopBar({
                 ) : !isAddonReady ? (
                   <div className="space-y-2.5">
                     <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-                      Group visually similar retakes locally on your machine using DINOv2 — works even without EXIF timestamps.
+                      Group visually similar shots right on your computer — works even when photos don't have timestamps.
                     </p>
                     {(addonError || clustering.error) && (
                       <p className="rounded-lg px-2 py-1.5 text-[11px]" style={{ backgroundColor: 'var(--reject-bg)', color: 'var(--reject)' }}>
@@ -389,7 +389,7 @@ export function TopBar({
                                     ? clusteringRunMode === 'manual'
                                       ? 'Ready (on request)'
                                       : 'Waiting to start'
-                                    : `Indexing ${clustering.completed}/${clustering.total}`}
+                                    : `Analyzing ${clustering.completed}/${clustering.total}`}
                         </span>
                         {(clustering.phase === 'indexing' || clustering.phase === 'paused') && (
                           <button
@@ -481,7 +481,13 @@ export function TopBar({
                                 backgroundColor: active ? 'var(--bg-elevated)' : 'transparent',
                                 color: active ? 'var(--accent-warm)' : 'var(--ink-secondary)',
                               }}
-                              title={`Cosine threshold ${CLUSTER_SENSITIVITY_THRESHOLDS[preset]}`}
+                              title={
+                                preset === 'strict'
+                                  ? 'Only very close matches'
+                                  : preset === 'balanced'
+                                    ? 'Balanced matching'
+                                    : 'Broader matching'
+                              }
                             >
                               {preset}
                             </button>
@@ -596,6 +602,21 @@ export function TopBar({
           >
             {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           </button>
+
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-lg border p-1.5 transition-colors hover:bg-[var(--bg-elevated)]"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--ink-secondary)',
+            }}
+            aria-label="View PickLoupe on GitHub"
+            title="View on GitHub"
+          >
+            <GitHubIcon className="h-3.5 w-3.5" />
+          </a>
 
           <button
             type="button"

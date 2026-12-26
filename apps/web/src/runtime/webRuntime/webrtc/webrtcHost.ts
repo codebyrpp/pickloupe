@@ -91,7 +91,7 @@ export class WebRtcHostAdapter {
       headers: { 'Content-Type': 'application/json' },
     });
     if (!res.ok) {
-      throw new Error(`Signaling server error (${res.status}). Check pairing service configuration.`);
+      throw new Error(`Could not start phone pairing right now (error ${res.status}). Please try again.`);
     }
 
     const body = (await res.json()) as {
@@ -358,7 +358,7 @@ export class WebRtcHostAdapter {
         this.emitInfo({
           connectionPhase: 'failed',
           phoneConnected: false,
-          error: 'Could not establish direct STUN P2P connection. Ensure both devices allow UDP P2P or use desktop Wi-Fi pairing.',
+          error: "Couldn't connect directly to your phone. Try joining the same Wi-Fi network, or use the desktop app.",
         });
       }
     };
@@ -374,7 +374,7 @@ export class WebRtcHostAdapter {
       if (!this.phoneConnected && this.pc === pc) {
         this.emitInfo({
           connectionPhase: 'failed',
-          error: 'Connection timed out. A firewall or symmetric NAT may be blocking STUN-only P2P.',
+          error: 'Connection timed out. This network may be blocking direct connections between your devices.',
         });
       }
     }, P2P_CONNECT_TIMEOUT_MS);

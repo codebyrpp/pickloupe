@@ -216,7 +216,7 @@ export function createWebRtcRemoteRuntime(): PickloupeRuntime {
       timeoutId = window.setTimeout(() => {
         if (!disposed && controlChannel?.readyState !== 'open') {
           fail(
-            'Could not establish a direct peer-to-peer connection. Your network may block STUN-only WebRTC.',
+            "Couldn't connect directly to your computer. This network may be blocking direct connections.",
             'failed'
           );
         }
@@ -258,7 +258,7 @@ export function createWebRtcRemoteRuntime(): PickloupeRuntime {
           pc.oniceconnectionstatechange = () => {
             if (pc?.iceConnectionState === 'failed') {
               fail(
-                'Direct P2P connection failed (STUN blocked by firewall or NAT).',
+                "Couldn't connect directly to your computer. This network may be blocking direct connections.",
                 'failed'
               );
             }

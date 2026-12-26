@@ -65,7 +65,7 @@ ctx.onmessage = async (event: MessageEvent<WorkerJobRequest>) => {
         ok: false,
         code: isHeic ? 'UNSUPPORTED_FORMAT' : 'DECODE_ERROR',
         message: isHeic
-          ? 'HEIC/HEIF preview is not supported in this browser. You can still triage and export the original file.'
+          ? "This browser can't preview iPhone HEIC photos. You can still pick and export the original file, or use the desktop app for full previews."
           : 'Browser could not decode this image file.',
       } satisfies WorkerJobResponse);
       return;

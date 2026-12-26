@@ -9,7 +9,7 @@ test.describe('Smart grouping add-on (DINOv2)', () => {
 
     await page.getByRole('button', { name: 'Settings' }).click();
     await expect(page.getByText('Installed', { exact: true })).toBeVisible();
-    await expect(page.getByText('dinov2-reg-small-q8')).toBeVisible();
+    await expect(page.getByText('Ready to group similar photos on this computer')).toBeVisible();
     await page.getByRole('button', { name: /Run only on request/i }).click();
     await page.getByRole('button', { name: 'Done' }).click();
 

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  ArrowUpRight,
   CheckCircle2,
   Download,
   Layers,
   Loader2,
+  Monitor,
   Moon,
   Settings,
   Sun,
@@ -11,7 +13,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  CLUSTER_SENSITIVITY_THRESHOLDS,
   type AppSettings,
   type ClusteringAddonInfo,
   type ClusteringRunMode,
@@ -20,6 +21,7 @@ import {
   type ClusterSensitivity,
 } from '@pickloupe/shared';
 import { useRuntime } from '../../runtime/RuntimeContext';
+import { GITHUB_RELEASES_URL } from './GitHubIcon';
 
 interface SettingsModalProps {
   open: boolean;
@@ -192,7 +194,7 @@ export function SettingsModal({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Layers className="h-4 w-4" style={{ color: 'var(--accent-warm)' }} />
-                <h3 className="text-sm font-semibold">Smart Grouping Add-on (DINOv2)</h3>
+                <h3 className="text-sm font-semibold">Smart Grouping Add-on</h3>
               </div>
               <span
                 className="tabular shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium"
@@ -203,9 +205,9 @@ export function SettingsModal({
             </div>
 
             <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-              Optional local add-on that groups visually similar retakes using DINOv2 — works even
-              when photos have no EXIF timestamps. Nothing is sent to the cloud, and 0 MB is added
-              to the base PickLoupe installer.
+              Optional add-on that groups visually similar shots right on your computer — works even
+              when photos don't have timestamps. Nothing is sent to the cloud, and it isn't included
+              in the base download unless you install it.
             </p>
 
             {isDownloading && (
@@ -258,7 +260,7 @@ export function SettingsModal({
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-1.5 text-xs font-medium">
                     <CheckCircle2 className="h-3.5 w-3.5" style={{ color: 'var(--keep)' }} />
-                    <span>{addonInfo?.modelId ?? 'dinov2-reg-small-q8'}</span>
+                    <span>Smart Grouping</span>
                     {addonInfo?.installedVersion && (
                       <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                         v{addonInfo.installedVersion}
@@ -266,7 +268,7 @@ export function SettingsModal({
                     )}
                   </div>
                   <p className="truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                    Ready for local clustering ({addonInfo?.platformKey ?? 'current platform'})
+                    Ready to group similar photos on this computer
                   </p>
                 </div>
 
@@ -328,7 +330,7 @@ export function SettingsModal({
                     title: 'Run only on request',
                     badge: null,
                     description:
-                      "Saves CPU and battery. Grouping only runs when you click 'Run grouping now' in the shoot toolbar.",
+                      "Saves battery and keeps things quiet. Grouping only runs when you click 'Run grouping now' in the shoot toolbar.",
                   },
                 ] as const
               ).map((option) => {
@@ -410,10 +412,7 @@ export function SettingsModal({
                       color: active ? 'var(--accent-warm)' : 'var(--ink-secondary)',
                     }}
                   >
-                    {preset}{' '}
-                    <span className="tabular opacity-65">
-                      ({CLUSTER_SENSITIVITY_THRESHOLDS[preset]})
-                    </span>
+                    {preset}
                   </button>
                 );
               })}
@@ -469,6 +468,37 @@ export function SettingsModal({
               </button>
             </div>
           </section>
+
+          {runtime.capabilities.runtime === 'web' && (
+            <>
+              <div className="h-px" style={{ backgroundColor: 'var(--border-subtle)' }} />
+
+              <section className="space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <Monitor className="h-4 w-4" style={{ color: 'var(--accent-warm)' }} />
+                  <h3 className="text-sm font-semibold">Desktop App</h3>
+                </div>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                  Want automatic grouping for similar shots, iPhone photo previews, direct file
+                  moving, or local Wi-Fi phone pairing? They're all included in the free PickLoupe
+                  desktop app for Windows, macOS, and Linux.
+                </p>
+                <a
+                  href={GITHUB_RELEASES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors hover:bg-[var(--bg-elevated)]"
+                  style={{
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--ink-primary)',
+                  }}
+                >
+                  Download desktop app
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </a>
+              </section>
+            </>
+          )}
         </div>
 
         {/* Footer */}

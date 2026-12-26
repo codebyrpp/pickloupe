@@ -1,8 +1,19 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, FolderOpen, Loader2, Moon, Settings, Sun, Trash2 } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  FolderOpen,
+  Loader2,
+  Monitor,
+  Moon,
+  Settings,
+  Sun,
+  Trash2,
+} from 'lucide-react';
 import type { SessionSummary } from '@pickloupe/shared';
 import { useRuntime } from '../../runtime/RuntimeContext';
 import { FolderBrowserModal } from './FolderBrowserModal';
+import { GITHUB_RELEASES_URL, GITHUB_REPO_URL, GitHubIcon } from './GitHubIcon';
 
 interface LauncherViewProps {
   sessions: SessionSummary[];
@@ -54,22 +65,31 @@ export function LauncherView({
       {/* Minimal header */}
       <header className="flex items-center justify-between px-6 py-4">
         <div className="flex items-center gap-2.5">
-          <div
-            className="flex h-7 w-7 items-center justify-center rounded-lg border"
-            style={{
-              borderColor: 'var(--border-strong)',
-              backgroundColor: 'var(--bg-surface)',
-            }}
-          >
-            <div
-              className="h-3 w-3 rounded-sm"
-              style={{ backgroundColor: 'var(--accent-warm)' }}
-            />
-          </div>
+          <img
+            src="/favicon.svg"
+            alt="PickLoupe logo"
+            className="h-7 w-7 shrink-0 rounded-lg border"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          />
           <span className="text-base font-semibold tracking-tight">PickLoupe</span>
         </div>
 
         <div className="flex items-center gap-2">
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-lg border p-2 transition-colors hover:bg-[var(--bg-elevated)]"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--ink-secondary)',
+            }}
+            aria-label="View PickLoupe on GitHub"
+            title="View on GitHub"
+          >
+            <GitHubIcon className="h-4 w-4" />
+          </a>
+
           <button
             type="button"
             onClick={onOpenSettings}
@@ -112,7 +132,7 @@ export function LauncherView({
 
         {/* Primary launcher control */}
         <div
-          className="mb-10 rounded-2xl border p-5"
+          className={`${capabilities.runtime === 'web' ? 'mb-5' : 'mb-10'} rounded-2xl border p-5`}
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
@@ -188,7 +208,7 @@ export function LauncherView({
 
           {capabilities.runtime === 'web' && capabilities.fsMode === 'webkitdirectory' && (
             <p className="mt-3 text-xs" style={{ color: 'var(--ink-muted)' }}>
-              Your browser does not support the File System Access API. Folders open read-only; use ZIP or filename-list export to save picks.
+              Your browser can open folders for viewing, but can't copy files directly into another folder. You can still download a ZIP or export a filename list.
             </p>
           )}
 
@@ -198,6 +218,55 @@ export function LauncherView({
             </p>
           )}
         </div>
+
+        {/* Friendly desktop app callout (Web PWA only) */}
+        {capabilities.runtime === 'web' && (
+          <div
+            className="mb-10 rounded-2xl border p-4 sm:p-5"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <div
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                  style={{
+                    backgroundColor: 'var(--accent-warm-soft)',
+                    color: 'var(--accent-warm)',
+                  }}
+                >
+                  <Monitor className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-semibold">
+                    Want even more features? Try the free desktop app
+                  </p>
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                    The web version is great for quickly picking photos right in your browser. If
+                    you'd like automatic grouping for similar shots, iPhone photo previews, direct
+                    file moving, or local Wi-Fi phone pairing, grab the free desktop app for
+                    Windows, macOS, or Linux.
+                  </p>
+                </div>
+              </div>
+              <a
+                href={GITHUB_RELEASES_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors hover:bg-[var(--bg-elevated)]"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                Get desktop app
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </div>
+        )}
 
         {/* Recent shoots */}
         {sessions.length > 0 && (
