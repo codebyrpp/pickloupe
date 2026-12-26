@@ -94,4 +94,59 @@ describe('SessionStore compound undo', () => {
     expect(undone?.photos).toHaveLength(1);
     expect(undone?.photos[0].status).toBe('unreviewed');
   });
+
+  it('caps the undo stack at 200 entries', async () => {
+    const sessionsDir = await makeTempDir('pickloupe-sess-cap-');
+    const shootDir = await makeTempDir('pickloupe-shoot-cap-');
+    await createSampleJpeg(path.join(shootDir, '01.jpg'));
+
+    const store = new SessionStore(sessionsDir);
+    const loaded = await store.openFolder(shootDir);
+    const p1 = loaded.data.photos[0];
+
+    for (let i = 0; i < 210; i++) {
+      store.recordRotation(loaded, p1.id, 90, p1.id);
+    }
+
+    expect(loaded.persisted.undoStack).toHaveLength(200);
+    let popped = 0;
+    while (store.popUndo(loaded) !== null) {
+      popped += 1;
+    }
+    expect(popped).toBe(200);
+    expect(loaded.data.canUndo).toBe(false);
+  });
+
+  it('reconciles added/removed files on reopen, preserves decisions/rotations, and falls back lastActivePhotoId', async () => {
+    const sessionsDir = await makeTempDir('pickloupe-sess-reconcile-');
+    const shootDir = await makeTempDir('pickloupe-shoot-reconcile-');
+    await createSampleJpeg(path.join(shootDir, '01.jpg'));
+    await createSampleJpeg(path.join(shootDir, '02.jpg'));
+
+    const store = new SessionStore(sessionsDir);
+    const initial = await store.openFolder(shootDir);
+    const p1 = initial.data.photos.find((p) => p.filename === '01.jpg')!;
+    const p2 = initial.data.photos.find((p) => p.filename === '02.jpg')!;
+
+    store.recordTriage(initial, p1.id, 'keep', p1.id);
+    store.recordRotation(initial, p1.id, 90, p1.id);
+    initial.data.targetCount = 7;
+    initial.data.lastActivePhotoId = p2.id;
+    await store.saveSessionState(initial);
+
+    // Delete p2 and add 03.jpg
+    await fs.rm(path.join(shootDir, '02.jpg'));
+    await createSampleJpeg(path.join(shootDir, '03.jpg'));
+
+    const reopened = await store.openFolder(shootDir);
+    expect(reopened.data.photos.map((p) => p.filename)).toEqual(['01.jpg', '03.jpg']);
+    expect(reopened.data.targetCount).toBe(7);
+    const r1 = reopened.data.photos.find((p) => p.filename === '01.jpg')!;
+    const r3 = reopened.data.photos.find((p) => p.filename === '03.jpg')!;
+    expect(r1.status).toBe('keep');
+    expect(r1.rotation).toBe(90);
+    expect(r3.status).toBe('unreviewed');
+    // Since p2 was deleted, cursor falls back to first surviving photo
+    expect(reopened.data.lastActivePhotoId).toBe(r1.id);
+  });
 });
