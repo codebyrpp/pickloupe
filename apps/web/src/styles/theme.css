@@ -186,6 +186,25 @@
   animation: launcherReveal 280ms ease-out both;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Native FAQ disclosure styling */
+.faq-item > summary {
+  list-style: none;
+}
+
+.faq-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item[open] .faq-chevron {
+  transform: rotate(180deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-triage-pill {
     animation: none;
@@ -195,7 +214,8 @@
     animation: none;
     opacity: 1;
   }
-  .loupe-corner {
+  .loupe-corner,
+  .faq-chevron {
     transition: none;
   }
 }
